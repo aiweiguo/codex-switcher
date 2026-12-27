@@ -4,6 +4,13 @@ All notable changes to **Codex Switcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.6] - 2026-12-27
+
+### Fixed
+- **Auto-ignition suppressed by `online_quota` rollover**: `cmd_watch()` now executes due ignitions **before** calling `online_quota` (and refreshes newly ignited accounts immediately afterward even during cooldown), preventing OpenAI's sliding `now + 5h` preview timestamp from overwriting expired `resets_at` before `ignite_due()` could fire.
+- **Sliding un-ignited `100%` window detection**: `apply_quota()` now detects when an online sample keeps `remaining_percent == 100%` while pushing `resets_at` forward by > 90s (not immediately after a pending ignition), marking `unignited_window = true` so `ignite_due()` automatically catches and ignites accounts whose windows already slid forward (e.g., before upgrading).
+- **Silent unit tests**: added `CODEX_SWITCHER_DISABLE_NOTIFY=1` guard in `notify()` and enabled it in `test_switcher.py`, `test_gui_api.py`, and `test_panel.py` so running unit tests / `release_install.sh` never pops fake macOS notifications (`a -> b`, `当前 a 仅剩 3%`).
+
 ## [1.7.5] - 2026-12-27
 
 ### Fixed

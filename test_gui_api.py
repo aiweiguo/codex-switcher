@@ -14,6 +14,7 @@ from unittest import mock
 
 os.environ["CODEX_SWITCHER_HOME"] = tempfile.mkdtemp()
 os.environ["CODEX_HOME"] = tempfile.mkdtemp()
+os.environ["CODEX_SWITCHER_DISABLE_NOTIFY"] = "1"
 import codex_switcher as cs
 
 

@@ -235,7 +235,7 @@ def validate_state_data(data, source="state.json"):
             if not _is_int(v) or not (0 <= v <= 100):
                 _type_err(source, f"accounts.{name}.ignite_failures", "整数[0,100]", v)
         for f in ("quota_pending_refresh", "weekly_pending_refresh",
-                  "auto_switch_enabled", "pinned"):
+                  "auto_switch_enabled", "pinned", "unignited_window"):
             _check_bool(entry, f, f"{source}:accounts.{name}")
         for f in ("plan", "account_id", "group", "note", "auth_invalid_reason", "quota_source"):
             if f in entry and entry[f] is not None and not isinstance(entry[f], str):
@@ -922,11 +922,24 @@ def apply_quota(entry, q, expected_account_id=None, current_since=None,
         resets = w.get("resets_at")
         if resets is not None and (not _is_num(resets) or resets <= 0):
             continue
+        old_resets = entry.get(reset_f) if key == "five" else None
+        was_pending = bool(entry.get(pend_f)) if key == "five" else False
         entry[rem_f] = float(w["remaining_percent"])
         entry[reset_f] = float(resets) if resets else None
         entry[obs_f] = observed
         entry[wm_f] = w.get("window_minutes")
         entry[pend_f] = False
+        if key == "five":
+            if float(w["remaining_percent"]) < 100.0:
+                entry["unignited_window"] = False
+            elif (
+                q.get("source") == "online"
+                and resets is not None
+                and not was_pending
+                and _is_num(old_resets)
+                and float(resets) > float(old_resets) + 90.0
+            ):
+                entry["unignited_window"] = True
         updated = True
     if updated:
         entry["quota_observed_at"] = observed
@@ -1154,6 +1167,8 @@ def _clean_notify(s):
     return str(s).replace("\\", "/").replace('"', "'").replace("\n", " ")
 
 def notify(title, msg):
+    if os.environ.get("CODEX_SWITCHER_DISABLE_NOTIFY") == "1":
+        return True
     r = subprocess.run(["osascript", "-e",
                         f'display notification "{_clean_notify(msg)}" '
                         f'with title "{_clean_notify(title)}"'],
@@ -1614,6 +1629,8 @@ def _build_ignite_schedule(st, cfg, now=None):
                 status_text = f"退避中（可重试 {_fmt_reset_text(next_retry, now).replace('重置 ', '')}）"
             elif already:
                 status_text = "本窗口已点火"
+            elif e.get("unignited_window") and not _quiet(now, cfg):
+                status_text = "未点火满额窗口（待点火）"
             elif now >= resets + offset_secs and not _quiet(now, cfg):
                 status_text = "已到期可点火"
             elif delayed_by_quiet:
@@ -1634,13 +1651,17 @@ def _build_ignite_schedule(st, cfg, now=None):
 
 def ignite_due(entry, now=None, cfg=None, offset_seconds=0):
     """窗口已重置（含错峰偏移）、未为该窗口点火、不在深夜、未在失败退避期、未达失败上限。
+    若检测到在线接口返回未点火滑动满额窗口（unignited_window），也视为待点火。
     单窗口 / 无 5h 窗口的 Free 套餐永不到期。"""
     cfg = cfg or config()
     now = now or time.time()
     if _is_free_or_single_window(entry, now):
         return False
     resets = entry.get("resets_at")
-    if not _is_num(resets) or now < resets + float(offset_seconds or 0):
+    if not _is_num(resets):
+        return False
+    unignited = bool(entry.get("unignited_window"))
+    if not unignited and now < resets + float(offset_seconds or 0):
         return False
     if entry.get("last_ignite_for") == resets:
         return False
@@ -1674,6 +1695,7 @@ def _do_ignite_locked(kc, st, name, cfg, force=False):
         print(f"[ignite] {name}: 单窗口/Free 账号无 5 小时窗口，无需点火")
         return False
     resets = entry.get("resets_at") if _is_num(entry.get("resets_at")) else None
+    was_unignited = bool(entry.get("unignited_window"))
     same_window = entry.get("ignite_attempt_for") == resets
     if same_window and (entry.get("ignite_failures") or 0) >= cfg["ignite_max_failures"]:
         print(f"[ignite] {name}: 本窗口已失败 {entry['ignite_failures']} 次，停止重试")
@@ -1715,8 +1737,9 @@ def _do_ignite_locked(kc, st, name, cfg, force=False):
         try: save_state(st)
         except Exception: pass  # 尝试记录已先落盘，不会立刻重复
         return False
-    if resets is not None and time.time() >= resets:
+    if resets is not None and (time.time() >= resets or was_unignited):
         entry["last_ignite_for"] = resets  # 提前 force 不占用重置后的点火名额
+    entry["unignited_window"] = False
     entry["ignite_failures"] = 0
     entry["ignite_next_retry_at"] = None
     entry["remaining_percent"] = None      # 待刷新：未知，不推算 100%
@@ -2456,6 +2479,15 @@ def cmd_watch(kc, st, args):
                     print("[watch] 会话额度已过期，本轮不按历史记录自动切换")
                 else:
                     print("[watch] 无可归属会话额度（未知/待刷新），本轮不自动切换")
+        # 先执行到期点火，再跑 online_quota，避免在线接口提前把过期 resets_at
+        # 滑动覆盖成 now+5h 导致永远判定为未到期。
+        ignited_now = set()
+        if cfg.get("ignite_enabled"):
+            offsets = _multi_window_offsets(st, cfg)
+            for n in list(st.get("accounts", {})):
+                if ignite_due(ledger(st, n), cfg=cfg, offset_seconds=offsets.get(n, 0)):
+                    if _do_ignite_locked(kc, st, n, cfg):
+                        ignited_now.add(n)
         if cfg.get("online_quota"):
             force_oq = bool(getattr(args, "force_online", False))
             if _should_run_online_quota(st, cfg, now=time.time(), force=force_oq):
@@ -2493,6 +2525,22 @@ def cmd_watch(kc, st, args):
                 if online_succeeded > 0 and not online_had_error:
                     clear_last_error(stages={"quota"})
                 st["last_online_quota_at"] = time.time()
+            elif ignited_now:
+                for n in ignited_now:
+                    try:
+                        raw_n = kc.get(n)
+                        if raw_n is None:
+                            continue
+                        oq = fetch_online_quota(raw_n)
+                        if oq and apply_quota(
+                                ledger(st, n), oq,
+                                expected_account_id=oq.get("account_id"),
+                                direct_attribution=True):
+                            if n == cur and (oq.get("five") or (oq.get("week") and _is_single_window_entry(ledger(st, n)))):
+                                fresh_current = True
+                    except Exception as e:
+                        write_last_error("quota", e)
+                        print(f"[quota] {n}: 点火后刷新失败（{_error_code(e)}）")
             else:
                 print("[quota] 备用号在线查额冷却中，本轮跳过")
         elif fresh_current:
@@ -2561,8 +2609,23 @@ def cmd_watch(kc, st, args):
         if cfg.get("ignite_enabled"):
             offsets = _multi_window_offsets(st, cfg)
             for n in list(st.get("accounts", {})):
-                if ignite_due(ledger(st, n), cfg=cfg, offset_seconds=offsets.get(n, 0)):
-                    _do_ignite_locked(kc, st, n, cfg)
+                ent_n = ledger(st, n)
+                if n in ignited_now or not ent_n.get("unignited_window"):
+                    continue
+                if ignite_due(ent_n, cfg=cfg, offset_seconds=offsets.get(n, 0)):
+                    if _do_ignite_locked(kc, st, n, cfg) and cfg.get("online_quota"):
+                        try:
+                            raw_n = kc.get(n)
+                            if raw_n is not None:
+                                oq = fetch_online_quota(raw_n)
+                                if oq:
+                                    apply_quota(
+                                        ledger(st, n), oq,
+                                        expected_account_id=oq.get("account_id"),
+                                        direct_attribution=True)
+                        except Exception as e:
+                            write_last_error("quota", e)
+                            print(f"[quota] {n}: 滑动窗口点火后刷新失败（{_error_code(e)}）")
         if notify_on:
             pre_mins = int(cfg.get("pre_reset_notify_minutes") or 0)
             if pre_mins > 0:

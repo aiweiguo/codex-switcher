@@ -7,6 +7,7 @@ from unittest import mock
 TMP = Path(tempfile.mkdtemp())
 os.environ["CODEX_SWITCHER_HOME"] = str(TMP)
 os.environ["CODEX_SWITCHER_SCRIPT"] = "/tmp/fake/codex_switcher.py"
+os.environ["CODEX_SWITCHER_DISABLE_NOTIFY"] = "1"
 PLUGIN = Path(__file__).parent / "codex-switcher.1m.py"
 spec = importlib.util.spec_from_file_location("panel", PLUGIN)
 panel = importlib.util.module_from_spec(spec)

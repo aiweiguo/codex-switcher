@@ -6,6 +6,7 @@ from unittest import mock
 
 os.environ["CODEX_SWITCHER_HOME"] = tempfile.mkdtemp()
 os.environ["CODEX_HOME"] = tempfile.mkdtemp()
+os.environ["CODEX_SWITCHER_DISABLE_NOTIFY"] = "1"
 import codex_switcher as cs
 
 class MemKC:
@@ -940,6 +941,83 @@ class T(unittest.TestCase):
 
         self.assertEqual(run_cmds[0], ["osascript", "-e", 'tell application "Codex" to quit'])
         self.assertEqual(run_cmds[1], ["open", "-a", "Codex"])
+
+    def test_notify_disabled_in_test_env(self):
+        with mock.patch.dict(os.environ, {"CODEX_SWITCHER_DISABLE_NOTIFY": "1"}), \
+             mock.patch.object(cs.subprocess, "run") as srun:
+            self.assertTrue(cs.notify("Codex 账号池已耗尽", "测试静默"))
+            srun.assert_not_called()
+
+    def test_watch_ignites_before_online_quota_overwrites_resets_at(self):
+        kc, st = self.kc_ab()
+        now = time.time()
+        # Make current a healthy, backup b expired (resets_at in past)
+        st["accounts"]["a"] = entry(80.0, resets_in=3600, observed_ago=0, now=now, account_id="id-a")
+        st["accounts"]["b"] = entry(5.0, resets_in=-60, observed_ago=3600, now=now, account_id="id-b")
+        cs.save_state(st)
+        cs._atomic_write_json(cs._config_path(), {
+            **cs.DEFAULTS,
+            "online_quota": True,
+            "cli_quota": False,
+            "ignite_enabled": True,
+            "ignite_model": "gpt-6.3-astra",
+            "quiet_start_hour": 23,
+            "quiet_end_hour": 7,
+        })
+        events = []
+
+        def fake_ignite(raw, model):
+            events.append(("ignite", cs.auth_tokens(raw)[1]))
+            return True
+
+        def fake_oq(raw):
+            acct = cs.auth_tokens(raw)[1]
+            events.append(("online_quota", acct))
+            return {
+                "five": {"remaining_percent": 100.0 if acct == "id-b" else 80.0,
+                         "window_minutes": 300, "resets_at": now + 18000},
+                "week": None,
+                "observed_at": now,
+                "account_id": acct,
+                "source": "online",
+            }
+
+        # Ensure test runs outside quiet hours regardless of wall clock
+        with mock.patch.object(cs, "_quiet", return_value=False), \
+             mock.patch.object(cs, "ignite_request", side_effect=fake_ignite), \
+             mock.patch.object(cs, "fetch_online_quota", side_effect=fake_oq), \
+             mock.patch.object(cs, "latest_session_quota", return_value=None):
+            cs.cmd_watch(kc, st, types.SimpleNamespace(force_online=True))
+
+        self.assertIn(("ignite", "id-b"), events)
+        ignite_idx = events.index(("ignite", "id-b"))
+        oq_idx = events.index(("online_quota", "id-b"))
+        self.assertLess(ignite_idx, oq_idx)
+        self.assertIsNotNone(st["accounts"]["b"]["last_ignite_for"])
+        self.assertFalse(st["accounts"]["b"].get("unignited_window", False))
+
+    def test_sliding_unignited_100_percent_window_triggers_ignite(self):
+        kc, st = self.kc_ab()
+        now = time.time()
+        st["accounts"]["b"] = entry(100.0, resets_in=17000, observed_ago=600, now=now, account_id="id-b")
+        st["accounts"]["b"]["quota_pending_refresh"] = False
+        q = {
+            "five": {"remaining_percent": 100.0, "window_minutes": 300, "resets_at": now + 18000},
+            "week": None,
+            "observed_at": now,
+            "account_id": "id-b",
+            "source": "online",
+        }
+        updated = cs.apply_quota(st["accounts"]["b"], q, expected_account_id="id-b", now=now, direct_attribution=True)
+        self.assertTrue(updated)
+        self.assertTrue(st["accounts"]["b"]["unignited_window"])
+        cfg = {**cs.DEFAULTS, "ignite_enabled": True, "ignite_model": "gpt-6.3-astra"}
+        with mock.patch.object(cs, "_quiet", return_value=False):
+            self.assertTrue(cs.ignite_due(st["accounts"]["b"], now=now, cfg=cfg))
+            with mock.patch.object(cs, "ignite_request", return_value=True):
+                self.assertTrue(cs._do_ignite_locked(kc, st, "b", cfg))
+            self.assertFalse(st["accounts"]["b"]["unignited_window"])
+            self.assertFalse(cs.ignite_due(st["accounts"]["b"], now=now, cfg=cfg))
 
     # ---------- 点火 ----------
     def test_ignite_due(self):
