@@ -78,7 +78,8 @@ struct AnalyticsView: View {
                 }
             }
             .pickerStyle(.segmented)
-            .frame(width: 220)
+            .labelsHidden()
+            .frame(width: 196)
 
             Picker("账号筛选", selection: $vm.selectedAccountFilter) {
                 Text("全部账号").tag("__ALL__")
@@ -111,7 +112,7 @@ struct AnalyticsView: View {
         let stats = appState.historyResponse?.stats
         let rotatable = appState.uiState?.poolSummary?.rotatableAvailableCount ?? appState.uiState?.poolSummary?.availableCount ?? 0
         let total = appState.uiState?.poolSummary?.totalCount ?? 0
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 12)], spacing: 12) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
             kpiCard(
                 title: "24 小时切换",
                 value: "\(stats?.switches24h ?? 0)",

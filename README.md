@@ -16,6 +16,30 @@
   <strong>简体中文</strong> · <a href="README_EN.md">English</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="SECURITY.md">安全策略</a> · <a href="CONTRIBUTING.md">参与贡献</a>
 </p>
 
+## 界面预览
+
+> 所有截图均使用脱敏演示数据渲染，并自动跟随 GitHub 浅色 / 深色主题切换。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-accounts-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-accounts-light.png">
+    <img alt="Codex Switcher 概览与账号主面板" src="docs/screenshots/dashboard-accounts-light.png" width="90%">
+  </picture>
+</p>
+
+| 菜单栏快捷弹窗 | 趋势与统计 |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/popover-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/popover-light.png"><img alt="Codex Switcher 菜单栏快捷弹窗" src="docs/screenshots/popover-light.png" width="320"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-analytics-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-analytics-light.png"><img alt="Codex Switcher 趋势与统计" src="docs/screenshots/dashboard-analytics-light.png" width="100%"></picture> |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-settings-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-settings-light.png">
+    <img alt="Codex Switcher 自动化与设置" src="docs/screenshots/dashboard-settings-light.png" width="90%">
+  </picture>
+</p>
+
 ---
 
 ## 为什么做 Codex Switcher？
@@ -48,13 +72,13 @@
    (凭证快照加密)     (官方 CLI 实时额度)
 ```
 
-## 核心特性（v1.7.0）
+## 核心特性
 
 | 模块 | 核心能力 |
 |---|---|
-| **概览与账号** | 账号池健康度色块条、Hero 当前号卡片（未到期自动降噪）、置顶星标与智能排序（当前 → 置顶 → 可轮换付费号 → 仅手动/Free）、分组/状态筛选、双击快捷编辑、Free 30 天单窗口适配、凭证失效（401/403）前置标红、切号后一键重启 Codex 桌面端 |
-| **趋势与统计** | Swift Charts 主窗口折线趋势图、各账号周额度对比柱状图、消耗速率与可用时长估算、脱敏 **CSV 导出** |
-| **自动化与设置** | 4 分组标签：`外观与热键`（跟随系统/浅色/深色、开机自启、`⌥⇧C`/`⌥⇧S` 全局快捷键、静默驻留菜单栏与关闭隐藏 Dock）、`切号与刷新`（均衡/周优先/快重置三策略、双频间隔、细粒度通知开关）、`自动点火`（本机 API 模型 slug 自动发现、多号错峰与排程预览、改模型自动清退避）、`更新与备份`（**GitHub Releases 检查与一键校验覆盖自更新**、脱敏配置导出/导入） |
+| **概览与账号** | 账号池健康度色块条（合并同步时间与全局自动切号/点火开关）、Hero 当前号卡片、置顶星标与智能排序（当前 → 置顶 → 可轮换付费号 → 仅手动/Free）、分组/状态筛选、等高卡片与紧凑列表双视图、双击快捷编辑、Free 30 天单窗口适配、凭证失效（401/403）前置标红、切号后一键重启 Codex 桌面端 |
+| **趋势与统计** | Swift Charts 主窗口折线趋势图、联动筛选的各账号周额度对比柱状图、消耗速率与可用时长估算、脱敏 **CSV 导出** |
+| **自动化与设置** | 居中 4 标签与仅改动时浮出的底部保存栏：`外观与热键`（跟随系统/浅色/深色、开机自启、`⌥⇧C`/`⌥⇧S` 全局快捷键、静默驻留菜单栏与关闭隐藏程序坞图标）、`切号与刷新`（均衡/周优先/快重置三策略、双频间隔、细粒度通知、切号后重启与续跑）、`自动点火`（本机模型代号自动发现、多号错峰与排程预览、改模型自动清退避）、`更新与备份`（**侧栏/菜单栏/弹窗版本号一键检查与校验覆盖自更新**、脱敏配置导出/导入）；自定义命令默认折叠 |
 | **后台巡检与日志** | 一键安装/更新/卸载 LaunchAgent 定时巡检、`watch.log` 自动轮转（上限 2500 行 / 1 MB）与一键清空、级别筛选与关键词搜索 |
 | **安全与诊断** | `auth.json` 健康检查、JWT `exp` 有效期检测、`.auth.*.tmp` 残留扫描清理、核心文件校验状态与脱敏诊断报告导出 |
 

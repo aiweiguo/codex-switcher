@@ -220,10 +220,10 @@ struct SettingsView: View {
             }
             .disabled(!vm.draft.onlineQuota)
 
-            HStack {
-                Text("额度缓存有效期")
-                Spacer()
-                Stepper(value: $vm.draft.quotaMaxAgeSeconds, in: 60...86400, step: 60) {
+            Stepper(value: $vm.draft.quotaMaxAgeSeconds, in: 60...86400, step: 60) {
+                HStack {
+                    Text("额度缓存有效期")
+                    Spacer()
                     Text("\(Int(vm.draft.quotaMaxAgeSeconds)) 秒（\(Int(vm.draft.quotaMaxAgeSeconds / 60)) 分钟）")
                         .monospacedDigit()
                 }

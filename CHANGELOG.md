@@ -4,6 +4,15 @@ All notable changes to **Codex Switcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.3] - 2026-12-27
+
+### Fixed
+- **Analytics header & KPI grid layout**: hid the redundant `时间范围` segmented picker label (which wrapped vertically) and locked the 4 KPI cards into a clean 4-column single row so the trend chart remains visible on standard window heights.
+- **Settings stepper alignment**: aligned the `额度缓存有效期` value label flush right next to the stepper arrows, matching `重置前提前提醒`.
+
+### Docs
+- Added 2x Retina light & dark screenshots (`docs/screenshots/`) using sanitized demo data to both `README.md` and `README_EN.md` via GitHub `<picture>` auto-theming.
+
 ## [1.7.2] - 2026-12-27
 
 ### Fixed

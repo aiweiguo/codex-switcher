@@ -16,20 +16,44 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="CHANGELOG.md">Changelog</a> · <a href="SECURITY.md">Security</a> · <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+## Screenshots
+
+> All screenshots are rendered with sanitized demo data and automatically adapt to GitHub's light/dark theme.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-accounts-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-accounts-light.png">
+    <img alt="Codex Switcher Accounts Dashboard" src="docs/screenshots/dashboard-accounts-light.png" width="90%">
+  </picture>
+</p>
+
+| Menu Bar Popover | Analytics &amp; Trends |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/popover-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/popover-light.png"><img alt="Codex Switcher Menu Bar Popover" src="docs/screenshots/popover-light.png" width="320"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-analytics-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-analytics-light.png"><img alt="Codex Switcher Analytics" src="docs/screenshots/dashboard-analytics-light.png" width="100%"></picture> |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-settings-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-settings-light.png">
+    <img alt="Codex Switcher Settings" src="docs/screenshots/dashboard-settings-light.png" width="90%">
+  </picture>
+</p>
+
 ---
 
 ## Overview
 
 **Codex Switcher** combines a pure Python stdlib core engine (`codex_switcher.py`) with a native SwiftUI + AppKit macOS desktop app (`macOS 14.0+`, Apple Silicon). No Electron, no npm, no telemetry, and no credentials ever leave your local macOS Keychain.
 
-## Key Features (v1.7.0)
+## Key Features
 
 - **Native macOS Keychain Backend**: Directly uses macOS `Security.framework` (`SecItem*` via `ctypes`), bypassing the 4096-byte line truncation limit of `security -i` on large JWT `auth.json` payloads. Background UI polling never reads credentials.
 - **Dual-Frequency Quota Refresh**:
   - **High-frequency (active account, default every 60s)**: Uses official `codex app-server --listen stdio://` (`account/rateLimits/read`), with zero Keychain reads and zero internal HTTP calls.
   - **Low-frequency (backup accounts, default every 5m, opt-in)**: Refreshes standby accounts only when cooldown expires, after reset/ignition, or on manual refresh.
 - **Atomic Switch Transactions**: Protected by `fcntl.flock`, `pending.json` crash lock, byte-for-byte read-back verification, and guided manual recovery (`recover`).
-- **5 Native Dashboard Views**: Accounts & Pool Health Strip, Analytics & CSV Export (Swift Charts), 4-Tab Settings (Appearance / Switching & Refresh / Auto-Ignite / Updates & Backup), LaunchAgent Watch & Log Viewer, and Security Diagnostics.
+- **5 Native Dashboard Views**: Accounts & Pool Health Strip (with compact sync status and quick toggles), filter-linked Analytics & CSV Export (Swift Charts), centered 4-Tab Settings with a floating save bar shown only when dirty (Appearance / Switching, Refresh & Post-Switch / Auto-Ignite / Updates & Backup, with advanced commands collapsed by default), LaunchAgent Watch & Log Viewer, and Security Diagnostics.
 - **Verified In-App Auto-Updater**: Checks GitHub Releases, validates `https://github.com` origins, verifies `SHA256SUMS.txt` + `codesign --verify --deep --strict`, atomically replaces `/Applications/Codex Switcher.app` with rollback protection, and relaunches.
 - **Multi-Strategy Rotation & Single-Window Support**: Supports `balanced`, `weekly_first`, and `soonest_reset` strategies, pinned account ordering, Free 30-day single-window detection, and 401/403 expired-credential flagging.
 
