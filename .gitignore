@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.log
+.env
+.env.*
+docs/AIWEKO_OS_INTEGRATION.md
