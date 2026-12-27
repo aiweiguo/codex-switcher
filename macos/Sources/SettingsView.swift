@@ -2,28 +2,9 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum SettingsTab: String, CaseIterable, Identifiable {
-    case appearance
-    case switching
-    case ignite
-    case resumeAndBackup
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .appearance: return "外观与热键"
-        case .switching: return "切号与刷新"
-        case .ignite: return "自动点火"
-        case .resumeAndBackup: return "更新与备份"
-        }
-    }
-}
-
 private final class SettingsViewModel: ObservableObject {
     @Published var draft = SwitcherConfig()
     @Published var loadedOnce = false
-    @Published var selectedTab: SettingsTab = .appearance
 }
 
 struct SettingsView: View {
@@ -46,7 +27,7 @@ struct SettingsView: View {
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
                 Form {
-                    switch vm.selectedTab {
+                    switch appState.selectedSettingsTab {
                     case .appearance:
                         appearanceSection
                     case .switching:
@@ -70,7 +51,7 @@ struct SettingsView: View {
 
     private var tabBar: some View {
         HStack {
-            Picker("设置分组", selection: $vm.selectedTab) {
+            Picker("设置分组", selection: $appState.selectedSettingsTab) {
                 ForEach(SettingsTab.allCases) { tab in
                     Text(tab.title).tag(tab)
                 }
@@ -103,7 +84,7 @@ struct SettingsView: View {
                     Text(style.title).tag(style)
                 }
             }
-            Text("紧凑模式可防止 MacBook 刘海屏挤掉图标；悬停可查看完整账号名、账号池健康与重置倒计时。")
+            Text("紧凑模式可防止刘海屏遮挡图标，悬停可查看完整信息。")
                 .font(.caption2)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -115,16 +96,16 @@ struct SettingsView: View {
                 get: { appState.launchAtLoginEnabled },
                 set: { appState.setLaunchAtLogin($0) }
             )) {
-                settingLabel("登录 macOS 时自动启动（开机自启）", sub: "状态：\(appState.launchAtLoginStatusText)")
+                settingLabel("开机自动启动", sub: "状态：\(appState.launchAtLoginStatusText)")
             }
             Toggle(isOn: $appState.globalHotKeysEnabled) {
-                settingLabel("启用全局快捷键", sub: "⌥⇧C 唤出/收起菜单栏 · ⌥⇧S 智能切到最优号（无需辅助功能权限）")
+                settingLabel("全局快捷键", sub: "⌥⇧C 唤出菜单栏 · ⌥⇧S 切到最优号")
             }
             Toggle(isOn: $appState.launchSilentlyInMenuBar) {
-                settingLabel("启动时静默驻留菜单栏", sub: "开启后下次启动/开机自启不自动弹出主窗口，仅在右上角菜单栏驻留。")
+                settingLabel("启动时仅驻留菜单栏", sub: "启动时不自动弹出主窗口。")
             }
             Toggle(isOn: $appState.hideDockWhenClosed) {
-                settingLabel("关闭主窗口后自动隐藏 Dock 图标", sub: "纯菜单栏模式，点菜单栏「打开面板」时自动恢复 Dock 图标。")
+                settingLabel("关闭窗口后隐藏程序坞图标", sub: "点菜单栏「打开面板」时自动恢复。")
             }
         }
     }
@@ -136,7 +117,7 @@ struct SettingsView: View {
                 Image(systemName: "exclamationmark.shield.fill")
                     .foregroundColor(.orange)
                     .font(.title3)
-                Text("合规风险提示：多账号轮换、自动切换、窗口重置后点火以及在线额度查询（内部非公开接口）可能违反 OpenAI 服务条款中禁止规避用量限制的规定，存在限流或封禁风险。点火与在线额度默认关闭，开启即代表由使用者自行承担风险。")
+                Text("风险提示：自动轮换、点火与在线查额涉及非公开接口，可能触发限流或风控，开启即自行承担风险。")
                     .font(.caption)
                     .foregroundColor(.primary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -146,10 +127,10 @@ struct SettingsView: View {
 
         Section("自动切换策略") {
             Toggle(isOn: $vm.draft.autoSwitchEnabled) {
-                settingLabel("启用自动切号（auto_switch_enabled）", sub: "关闭后后台巡检只刷新额度与通知，绝不自动切换当前账号。")
+                settingLabel("启用自动切号", sub: "关闭后仅刷新额度与提醒，不自动切换。")
             }
             Toggle(isOn: $vm.draft.allowFreeFallback) {
-                settingLabel("允许自动降级到 Free 单窗口账号（allow_free_fallback）", sub: "默认关闭，避免付费 Plus/Pro 账号冷却时静默切回 Free 主号。")
+                settingLabel("允许降级到免费账号", sub: "关闭时不会在付费号耗尽后切回免费号。")
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -166,10 +147,10 @@ struct SettingsView: View {
             .padding(.vertical, 2)
 
             VStack(alignment: .leading, spacing: 4) {
-                Picker("选号轮换策略（rotation_strategy）", selection: $vm.draft.rotationStrategy) {
-                    Text("默认均衡（5h 剩余优先）").tag("balanced")
-                    Text("周额度均衡（周剩余优先）").tag("weekly_first")
-                    Text("快重置优先（先用即将重置窗口）").tag("soonest_reset")
+                Picker("选号轮换策略", selection: $vm.draft.rotationStrategy) {
+                    Text("均衡优先（5 小时剩余）").tag("balanced")
+                    Text("周额度优先").tag("weekly_first")
+                    Text("快重置优先").tag("soonest_reset")
                 }
                 Text(rotationStrategyHint(vm.draft.rotationStrategy))
                     .font(.caption2)
@@ -182,9 +163,9 @@ struct SettingsView: View {
 
         Section("双频刷新与额度源") {
             Toggle(isOn: $vm.draft.cliQuota) {
-                settingLabel("官方 Codex CLI 实时查额（cli_quota，推荐）", sub: "通过官方 codex app-server 读取当前活跃号精准 5h/周额度，零内部接口风险。")
+                settingLabel("官方客户端实时查额（推荐）", sub: "通过官方接口读取当前号额度，安全稳定。")
             }
-            Picker("当前号高频刷新（官方 CLI）", selection: $vm.draft.currentRefreshIntervalSeconds) {
+            Picker("当前号自动刷新", selection: $vm.draft.currentRefreshIntervalSeconds) {
                 Text("关闭").tag(0)
                 Text("每 30 秒").tag(30)
                 Text("每 60 秒（推荐）").tag(60)
@@ -194,9 +175,9 @@ struct SettingsView: View {
             .disabled(!vm.draft.cliQuota)
 
             Toggle(isOn: $vm.draft.onlineQuota) {
-                settingLabel("启用在线额度查询（online_quota）", sub: "调用 chatgpt.com/backend-api/wham/usage 内部接口，备用号台账更准；未实机保证长期可用。")
+                settingLabel("启用备用号在线查额", sub: "同步查看备用号实时额度（非公开接口，按需开启）。")
             }
-            Picker("备用号在线查额冷却（online_quota）", selection: $vm.draft.onlineQuotaIntervalSeconds) {
+            Picker("备用号刷新冷却", selection: $vm.draft.onlineQuotaIntervalSeconds) {
                 Text("每 1 分钟").tag(60)
                 Text("每 3 分钟").tag(180)
                 Text("每 5 分钟（推荐）").tag(300)
@@ -206,7 +187,7 @@ struct SettingsView: View {
             .disabled(!vm.draft.onlineQuota)
 
             HStack {
-                Text("额度样本最大有效期（秒）")
+                Text("额度缓存有效期")
                 Spacer()
                 Stepper(value: $vm.draft.quotaMaxAgeSeconds, in: 60...86400, step: 60) {
                     Text("\(Int(vm.draft.quotaMaxAgeSeconds)) 秒（\(Int(vm.draft.quotaMaxAgeSeconds / 60)) 分钟）")
@@ -216,9 +197,9 @@ struct SettingsView: View {
         }
         .disabled(!appState.canMutate)
 
-        Section("系统通知（细粒度控制）") {
+        Section("系统通知") {
             Toggle(isOn: $vm.draft.notifyOnEvents) {
-                settingLabel("启用关键事件系统通知（总开关）", sub: "关闭后所有 macOS 事件通知静音。")
+                settingLabel("开启关键事件通知", sub: "关闭后静音所有系统通知。")
             }
             Group {
                 Toggle("自动切换完成时通知", isOn: $vm.draft.notifyOnSwitch)
@@ -229,7 +210,7 @@ struct SettingsView: View {
 
             Stepper(value: $vm.draft.preResetNotifyMinutes, in: 0...60, step: 5) {
                 HStack {
-                    Text("重置前提前预警")
+                    Text("重置前提前提醒")
                     Spacer()
                     Text(vm.draft.preResetNotifyMinutes == 0 ? "关闭" : "提前 \(vm.draft.preResetNotifyMinutes) 分钟")
                         .monospacedDigit()
@@ -243,9 +224,9 @@ struct SettingsView: View {
     @ViewBuilder
     private var igniteSection: some View {
         Section("自动点火策略") {
-            Toggle("启用点火总开关（ignite_enabled）", isOn: $vm.draft.igniteEnabled)
+            Toggle("启用自动点火", isOn: $vm.draft.igniteEnabled)
             HStack(spacing: 8) {
-                TextField("点火模型名称（ignite_model）", text: $vm.draft.igniteModel)
+                TextField("点火模型", text: $vm.draft.igniteModel)
                     .disabled(!vm.draft.igniteEnabled)
                 if let models = appState.uiState?.availableModels, !models.isEmpty {
                     Menu {
@@ -268,22 +249,22 @@ struct SettingsView: View {
                     .disabled(!vm.draft.igniteEnabled)
                 }
             }
-            Text("须填 API 模型 slug，如 gpt-6.3-astra（小写连字符，不能含空格）；修改后保存会自动解除既有退避。")
+            Text("填写模型代号（如 gpt-6.3-astra，勿含空格）；修改保存后自动解除退避。")
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if vm.draft.igniteModel.rangeOfCharacter(from: .whitespacesAndNewlines) != nil {
-                Label("当前模型名称包含空格，请求会被拒绝，请改为小写连字符 slug（如 gpt-6.3-astra）", systemImage: "exclamationmark.triangle.fill")
+                Label("模型代号不能包含空格，请改为小写连字符格式。", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundColor(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
-                Picker("静默开始时间（时）", selection: $vm.draft.quietStartHour) {
+                Picker("静默开始", selection: $vm.draft.quietStartHour) {
                     ForEach(0..<24, id: \.self) { h in Text("\(h):00").tag(h) }
                 }
-                Picker("静默结束时间（时）", selection: $vm.draft.quietEndHour) {
+                Picker("静默结束", selection: $vm.draft.quietEndHour) {
                     ForEach(0..<24, id: \.self) { h in Text("\(h):00").tag(h) }
                 }
             }
@@ -338,8 +319,8 @@ struct SettingsView: View {
 
         Section("自定义点火命令") {
             CommandListEditor(
-                title: "自定义点火命令（ignite_command，参数列表）",
-                hint: "留空则使用内置请求；优先于 ignite_model。严禁 shell 字符串，按程序+参数逐项填写。",
+                title: "自定义点火命令",
+                hint: "留空则使用内置请求；按程序与参数逐项填写。",
                 items: $vm.draft.igniteCommand
             )
         }
@@ -348,7 +329,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var resumeAndBackupSection: some View {
-        Section("应用更新（GitHub Releases）") {
+        Section("应用更新") {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("当前版本：v\(appState.updater.currentVersion)")
@@ -371,7 +352,7 @@ struct SettingsView: View {
                 .disabled(appState.updater.isBusy)
             }
 
-            Toggle("启动时自动检查 GitHub Releases 新版本", isOn: $appState.autoCheckUpdates)
+            Toggle("启动时自动检查新版本", isOn: $appState.autoCheckUpdates)
 
             if let rel = appState.updater.availableRelease {
                 VStack(alignment: .leading, spacing: 8) {
@@ -404,21 +385,21 @@ struct SettingsView: View {
         }
 
         Section("自动切换后续跑") {
-            Toggle("自动切换后重启 Codex 桌面版（restart_app）", isOn: $vm.draft.restartApp)
-            TextField("Codex 桌面版应用名（codex_app_name）", text: $vm.draft.codexAppName)
-            Toggle("自动切换后执行续跑（auto_resume）", isOn: $vm.draft.autoResume)
-            TextField("续跑提示词（resume_message）", text: $vm.draft.resumeMessage)
+            Toggle("切号后自动重启 Codex", isOn: $vm.draft.restartApp)
+            TextField("Codex 应用名称", text: $vm.draft.codexAppName)
+            Toggle("切号后自动续跑", isOn: $vm.draft.autoResume)
+            TextField("续跑提示词", text: $vm.draft.resumeMessage)
 
             CommandListEditor(
-                title: "自定义续跑命令（resume_command，参数列表）",
-                hint: "未配置时将尝试重启桌面版并发送系统通知提醒手动发送续跑消息。",
+                title: "自定义续跑命令",
+                hint: "留空时仅重启应用并发送系统提醒。",
                 items: $vm.draft.resumeCommand
             )
         }
         .disabled(!appState.canMutate)
 
-        Section("脱敏配置备份与恢复") {
-            Text("导出内容包含 config.json 策略与各账号的套餐、分组、备注、仅手动、置顶标签；严格不含任何 Keychain 凭据或 account_id，换机重装可秒还原。")
+        Section("配置备份与恢复") {
+            Text("包含策略设置及账号套餐、分组、备注和置顶信息，不含任何登录凭证。")
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -455,7 +436,7 @@ struct SettingsView: View {
 
     private var headerBar: some View {
         HStack {
-            Text("自动化策略经严格类型校验并原子写入 ~/.codex-switcher/config.json（保留未知字段）。")
+            Text("修改后点击右侧「保存设置」生效。")
                 .font(.caption)
                 .foregroundColor(.secondary)
             Spacer()
@@ -484,17 +465,17 @@ struct SettingsView: View {
     private var updateStatusSummary: String {
         switch appState.updater.status {
         case .idle:
-            return "通过 SHA-256 与代码签名校验后自动覆盖安装并重启。"
+            return "校验签名与完整性后自动覆盖安装并重启。"
         case .checking:
-            return "正在检查 GitHub Releases 最新版本…"
+            return "正在检查最新版本…"
         case .upToDate(let latest):
-            return "已是最新版本（最新：v\(latest)）"
+            return "已是最新版本（v\(latest)）"
         case .available(let info):
-            return "发现可用新版本 v\(info.version)，可一键校验并覆盖更新。"
+            return "发现新版本 v\(info.version)，可一键覆盖更新。"
         case .downloading(let msg):
             return msg
         case .installing:
-            return "校验通过，正在退出旧版并覆盖安装重启…"
+            return "校验通过，正在覆盖安装并重启…"
         case .failed(let err):
             return err
         }
@@ -512,11 +493,11 @@ struct SettingsView: View {
     private func rotationStrategyHint(_ strategy: String) -> String {
         switch strategy {
         case "weekly_first":
-            return "优先切换周剩余最高的同档账号，防止单个账号周额度过早耗尽。"
+            return "优先选择周剩余最高的账号。"
         case "soonest_reset":
-            return "优先消耗即将重置但仍有余额的 5 小时窗口，避免额度过期浪费。"
+            return "优先消耗即将重置的 5 小时窗口。"
         default:
-            return "优先选择 5 小时剩余最多的同档账号，同分再看周剩余更高与账号名正序。"
+            return "优先选择 5 小时剩余最多的账号。"
         }
     }
 

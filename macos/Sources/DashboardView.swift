@@ -110,7 +110,7 @@ struct DashboardView: View {
                         Label("同步", systemImage: "arrow.clockwise")
                             .labelStyle(.titleAndIcon)
                     }
-                    .help("仅同步本地台账 state.json（不读取 Keychain、不请求网络）")
+                    .help("仅刷新本地台账（不联网）")
                     .disabled(appState.isLoading)
 
                     Button {
@@ -119,7 +119,7 @@ struct DashboardView: View {
                         Label("查额度", systemImage: "bolt.shield")
                             .labelStyle(.titleAndIcon)
                     }
-                    .help("核实当前身份并刷新所有账号最新额度（watch）")
+                    .help("核实当前身份并刷新全部账号额度")
                     .disabled(!appState.canMutate)
 
                     Button {
@@ -129,7 +129,7 @@ struct DashboardView: View {
                             .labelStyle(.titleAndIcon)
                     }
                     .buttonStyle(.borderedProminent)
-                    .help("把当前 ~/.codex/auth.json 保存到 macOS Keychain")
+                    .help("将当前 Codex 登录保存到系统钥匙串")
                     .disabled(!appState.canMutate)
                 }
             }
@@ -166,7 +166,11 @@ struct DashboardView: View {
                     .clipShape(Capsule())
             }
         case .settings:
-            if appState.uiState?.config.igniteEnabled == true {
+            if appState.updater.availableRelease != nil {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundColor(.accentColor)
+            } else if appState.uiState?.config.igniteEnabled == true {
                 Image(systemName: "flame.fill")
                     .font(.system(size: 10))
                     .foregroundColor(.orange)
@@ -201,15 +205,27 @@ struct DashboardView: View {
                 Text(appVersionText)
                     .font(.caption2.weight(.semibold))
                     .foregroundColor(.secondary)
-                Spacer()
+                    .lineLimit(1)
+                Spacer(minLength: 4)
                 if let rel = appState.updater.availableRelease {
-                    Button("v\(rel.version)") {
-                        appState.selectedSection = .settings
+                    Button("更新 v\(rel.version)") {
+                        appState.openUpdatesPage(autoCheck: false)
                     }
                     .font(.system(size: 9.5, weight: .semibold))
                     .buttonStyle(.borderedProminent)
                     .controlSize(.mini)
                     .help("发现新版本 \(rel.tagName)，点击前往更新")
+                } else if appState.updater.isBusy {
+                    ProgressView()
+                        .controlSize(.mini)
+                } else {
+                    Button("检查更新") {
+                        appState.openUpdatesPage(autoCheck: true)
+                    }
+                    .font(.system(size: 9.5, weight: .medium))
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .help("检查 GitHub Releases 最新版本")
                 }
             }
             Text("关闭窗口后仍常驻菜单栏")

@@ -66,13 +66,13 @@ struct LogsAndWatchView: View {
             }
             Task { await appState.refreshLogs() }
         }
-        .alert("确认清空 watch.log？", isPresented: $vm.showClearConfirm) {
+        .alert("确认清空巡检日志？", isPresented: $vm.showClearConfirm) {
             Button("取消", role: .cancel) {}
             Button("清空日志", role: .destructive) {
                 Task { await appState.clearWatchLogs() }
             }
         } message: {
-            Text("将清空本地 ~/.codex-switcher/watch.log（不影响账号台账与历史趋势数据）。")
+            Text("将清空本地巡检日志（不影响账号台账与统计数据）。")
         }
     }
 
@@ -82,7 +82,7 @@ struct LogsAndWatchView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text("LaunchAgent 定时巡检")
+                        Text("后台定时巡检")
                             .font(.headline)
                         if let l = launchd {
                             StatusBadge(
@@ -110,7 +110,7 @@ struct LogsAndWatchView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "info.circle.fill")
                         .foregroundColor(.orange)
-                    Text("当前应用尚未移动到 /Applications/。若后续移动 App，请回到此处重新点击「更新并重载」以刷新 LaunchAgent 脚本路径。")
+                    Text("当前应用未安装到「应用程序」目录；移动位置后请重新点击「更新并重载」。")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -156,8 +156,8 @@ struct LogsAndWatchView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Picker("日志类型", selection: $vm.logTab) {
-                    Text("watch.log").tag(0)
-                    Text("应用操作记录（\(appState.actionHistory.count)）").tag(1)
+                    Text("巡检日志").tag(0)
+                    Text("操作记录（\(appState.actionHistory.count)）").tag(1)
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 290)
@@ -184,7 +184,7 @@ struct LogsAndWatchView: View {
                         Image(systemName: "folder")
                     }
                     .controlSize(.small)
-                    .help("在 Finder 中显示 watch.log")
+                    .help("在访达中显示日志")
 
                     Button {
                         Task { await appState.refreshLogs() }
@@ -200,7 +200,7 @@ struct LogsAndWatchView: View {
                         Image(systemName: "trash")
                     }
                     .controlSize(.small)
-                    .help("清空 watch.log")
+                    .help("清空巡检日志")
                     .disabled(appState.isBusy || (!appState.logFileExists && appState.logs.isEmpty))
                 }
             }
@@ -212,7 +212,7 @@ struct LogsAndWatchView: View {
                             let rows = filteredLogLines
                             if rows.isEmpty {
                                 Text(appState.logs.isEmpty
-                                     ? (appState.logFileExists ? "watch.log 为空。" : "尚无 watch.log（安装后台巡检或执行一次巡检后会生成）。")
+                                     ? (appState.logFileExists ? "巡检日志为空。" : "尚无巡检日志（启用后台巡检或执行一次查额度后会生成）。")
                                      : "没有匹配当前筛选条件的日志行。")
                                     .font(.caption)
                                     .foregroundColor(.secondary)

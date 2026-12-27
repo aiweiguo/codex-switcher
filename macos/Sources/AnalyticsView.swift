@@ -113,13 +113,13 @@ struct AnalyticsView: View {
         let total = appState.uiState?.poolSummary?.totalCount ?? 0
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 12)], spacing: 12) {
             kpiCard(
-                title: "24h 切换次数",
+                title: "24 小时切换",
                 value: "\(stats?.switches24h ?? 0)",
                 subtitle: "7天共 \(stats?.switches7d ?? 0) 次",
                 color: .blue
             )
             kpiCard(
-                title: "7天 点火次数",
+                title: "7 天点火",
                 value: "\(stats?.ignites7d ?? 0)",
                 subtitle: "仅统计成功触发记录",
                 color: .orange
@@ -262,7 +262,7 @@ struct AnalyticsView: View {
                         .foregroundColor(.secondary)
                     Text("历史采样点不足（当前 \(filteredPoints.count) 个）")
                         .font(.callout.weight(.medium))
-                    Text("每次执行「查额度」或后台 LaunchAgent 定时巡检都会追加一条不含任何凭证的脱敏快照到 ~/.codex-switcher/history.jsonl。")
+                    Text("每次查额度或后台巡检会自动记录趋势点（不含凭证）。")
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)

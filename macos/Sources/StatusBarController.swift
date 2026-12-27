@@ -91,7 +91,7 @@ final class StatusBarController: NSObject {
             return "Codex Switcher — 配置文件或台账异常，请打开面板检查"
         }
         if state.pending != nil {
-            return "Codex Switcher — 需人工恢复（pending.json 存在）"
+            return "Codex Switcher — 需人工恢复，请打开面板处理"
         }
         guard let cur = state.current else {
             return "Codex Switcher — 尚未登记账号"
@@ -114,7 +114,7 @@ final class StatusBarController: NSObject {
         }
         let five = StatusPalette.formatPercent(acct.effectiveFive)
         let week = StatusPalette.formatPercent(acct.effectiveWeekly)
-        return "Codex Switcher · \(cur)\n5h 剩余：\(five)\n\(acct.weeklyLabel)剩余：\(week)\n\(acct.fiveResetText)\(poolLine)"
+        return "Codex Switcher · \(cur)\n5 小时剩余：\(five)\n\(acct.weeklyLabel)剩余：\(week)\n\(acct.fiveResetText)\(poolLine)"
     }
 
     private static func makeSymbolIcon(statusKind: String, color: NSColor) -> NSImage {
@@ -232,6 +232,10 @@ final class StatusBarController: NSObject {
         styleItem.submenu = styleSub
         menu.addItem(styleItem)
 
+        let updateItem = NSMenuItem(title: "检查更新…", action: #selector(menuCheckForUpdates), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "退出 Codex Switcher", action: #selector(menuQuit), keyEquivalent: "q")
@@ -262,6 +266,10 @@ final class StatusBarController: NSObject {
 
     @objc private func menuOpenDashboard() {
         appState.openDashboard()
+    }
+
+    @objc private func menuCheckForUpdates() {
+        appState.openUpdatesPage(autoCheck: true)
     }
 
     @objc private func menuSelectMode(_ sender: NSMenuItem) {

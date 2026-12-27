@@ -18,6 +18,7 @@ final class AppState: ObservableObject {
     @Published var logFileExists = false
     @Published var actionHistory: [ActionLogEntry] = []
     @Published var selectedSection: DashboardSection = .accounts
+    @Published var selectedSettingsTab: SettingsTab = .appearance
     @Published var showAddSheet = false
     @Published var showRecoverSheet = false
     @Published var lastRefreshAt: Date?
@@ -295,7 +296,7 @@ final class AppState: ObservableObject {
             lastCurrentRefreshAt = Date()
             await refresh(silent: true)
             if res.updated == true {
-                let src = res.source == "codex-cli" ? "官方 CLI" : (res.source ?? "本机")
+                let src = res.source == "codex-cli" ? "官方客户端" : (res.source ?? "本机")
                 let name = res.account ?? (uiState?.current ?? "当前号")
                 showPopoverFeedback("已刷新 \(name)（\(src)）", isError: false)
             } else if res.skipped == "lock_busy" {
@@ -350,6 +351,15 @@ final class AppState: ObservableObject {
     func openDashboard(section: DashboardSection? = nil) {
         if let sec = section { selectedSection = sec }
         onOpenDashboard?()
+    }
+
+    func openUpdatesPage(autoCheck: Bool = false) {
+        selectedSection = .settings
+        selectedSettingsTab = .resumeAndBackup
+        onOpenDashboard?()
+        if autoCheck {
+            Task { await updater.checkForUpdates(silent: false) }
+        }
     }
 
     func openInFinder(path: String) {
@@ -535,7 +545,7 @@ final class AppState: ObservableObject {
     }
 
     func clearWatchLogs() async {
-        let ok = await perform(label: "清空 watch.log") {
+        let ok = await perform(label: "清空巡检日志") {
             try await bridge.clearLogs()
         }
         if ok {
@@ -557,7 +567,7 @@ final class AppState: ObservableObject {
             launchAtLoginStatusText = "未开启"
         case .notFound:
             launchAtLoginEnabled = false
-            launchAtLoginStatusText = "需将 App 安装至 /Applications/ 后启用"
+            launchAtLoginStatusText = "需安装到「应用程序」目录后启用"
         @unknown default:
             launchAtLoginEnabled = false
             launchAtLoginStatusText = "未知状态"
@@ -575,7 +585,7 @@ final class AppState: ObservableObject {
             showBanner(enabled ? "已开启开机自动启动" : "已关闭开机自动启动", isError: false)
         } catch {
             syncLaunchAtLoginStatus()
-            showBanner("设置开机自启失败：\(error.localizedDescription)（如未在 /Applications/ 运行请先安装）", isError: true)
+            showBanner("设置开机自启失败：\(error.localizedDescription)（如未在「应用程序」目录运行请先安装）", isError: true)
         }
     }
 

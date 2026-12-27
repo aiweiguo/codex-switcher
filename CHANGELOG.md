@@ -4,6 +4,18 @@ All notable changes to **Codex Switcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1] - 2026-12-27
+
+### Fixed
+- **Update check discoverability & navigation**:
+  - Lifted `SettingsTab` to `Models.swift` and added `AppState.selectedSettingsTab` + `openUpdatesPage(autoCheck:)` so opening updates from anywhere always lands directly on the `更新与备份` tab (instead of staying on `外观与热键`).
+  - Added a persistent `检查更新` button in the sidebar footer next to the version label (switches to `更新 vX.Y.Z` when an update is available).
+  - Added `检查更新…` to both the menu bar popover `⋯` menu and the status bar right-click context menu.
+  - Added a download badge on the `自动化与设置` sidebar item when an update is available.
+
+### Changed
+- **Simplified & unified Chinese UI copy**: removed raw `snake_case` config keys, internal API paths, CLI flags, and verbose explanatory text across Settings, Accounts, Logs, Analytics, Diagnostics, Menu Bar Popover, and tooltips while preserving product names and essential diagnostics details.
+
 ## [1.7.0] - 2026-12-27
 
 ### Added

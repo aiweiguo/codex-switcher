@@ -8,7 +8,7 @@ struct DiagnosticsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("凭证快照仅保存在 macOS Keychain（原生 Security.framework）；面板轮询绝不读取任何 token。")
+                Text("凭证加密保存在系统钥匙串，后台同步不读取任何令牌。")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
@@ -42,11 +42,11 @@ struct DiagnosticsView: View {
 
             diagRow("文件路径", authPath)
             diagRow("凭证模式", auth.authMode ?? "--")
-            diagRow("account_id", StatusPalette.shortAccountId(auth.accountId))
+            diagRow("账号编号", StatusPalette.shortAccountId(auth.accountId))
             if let exp = auth.accessTokenExpiresAt {
                 let expired = auth.accessTokenExpired == true
                 HStack(alignment: .top) {
-                    Text("access_token 有效期")
+                    Text("登录令牌有效期")
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .frame(width: 120, alignment: .leading)
@@ -71,7 +71,7 @@ struct DiagnosticsView: View {
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("残留明文临时文件（.auth.*.tmp）")
+                    Text("残留临时文件")
                         .font(.subheadline.weight(.medium))
                     if auth.leftoverTmpFiles.isEmpty {
                         Text("未发现残留临时文件。")
@@ -161,13 +161,13 @@ struct DiagnosticsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("安全边界与彻底卸载")
                 .font(.headline)
-            Text("• 凭证快照优先通过原生 macOS Security.framework（SecItem* API）写入 Keychain（service: com.aiweko.codex-switcher），不经命令行参数传递；仅在原生不可用时回退 security -i stdin。")
+            Text("• 凭证快照加密保存在系统钥匙串（服务名：com.aiweko.codex-switcher），不通过命令行参数传递。")
                 .font(.caption)
                 .foregroundColor(.secondary)
-            Text("• 切换时 ~/.codex/.auth.*.tmp 以 0600 独占创建并原子替换 auth.json；仅硬中断（kill -9 / 断电）可能残留。")
+            Text("• 切换账号时采用原子替换写入；仅强制断电或异常中断可能残留临时文件。")
                 .font(.caption)
                 .foregroundColor(.secondary)
-            Text("• 卸载：先在「后台巡检与日志」停用并卸载 LaunchAgent，再移除 /Applications/Codex Switcher.app 与 ~/.codex-switcher；Keychain 可用 `security delete-generic-password -a <账号名> -s com.aiweko.codex-switcher` 清理。")
+            Text("• 彻底卸载：先在「后台巡检与日志」停用巡检，再删除应用与 `~/.codex-switcher` 目录；钥匙串可用 `security delete-generic-password -a <账号名> -s com.aiweko.codex-switcher` 清理。")
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .textSelection(.enabled)

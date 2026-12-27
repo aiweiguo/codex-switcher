@@ -120,10 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func checkForUpdatesFromMenu() {
-        showDashboardWindow()
         MainActor.assumeIsolated {
-            self.appState.selectedSection = .settings
-            Task { await self.appState.updater.checkForUpdates(silent: false) }
+            self.appState.openUpdatesPage(autoCheck: true)
         }
     }
 

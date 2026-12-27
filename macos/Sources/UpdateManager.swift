@@ -127,7 +127,7 @@ final class UpdateManager: ObservableObject {
                 }
             }
             guard let foundDmg = dmgURL, let foundSha = shaURL else {
-                if !silent { status = .failed("发现新版 \(tag)，但缺少 DMG 或 SHA256SUMS.txt") }
+                if !silent { status = .failed("发现新版本 \(tag)，但发布页缺少安装包或校验文件") }
                 return
             }
             let notes = (json["body"] as? String) ?? ""

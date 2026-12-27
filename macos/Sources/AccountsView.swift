@@ -92,9 +92,9 @@ struct AccountsView: View {
             }
         } message: { acct in
             if acct.isCurrent {
-                Text("这是当前台账账号。删除会同时移除 macOS Keychain 快照和台账条目，并清空当前号确认状态（不会删除 ~/.codex/auth.json）。")
+                Text("这是当前台账账号。删除会同时移除系统钥匙串中的快照和台账条目，并清空当前号确认状态（不影响本地登录状态）。")
             } else {
-                Text("删除会同时移除该账号在 macOS Keychain 中的快照以及台账条目，操作不可撤销。")
+                Text("删除会同时移除该账号在系统钥匙串中的快照和台账条目，操作不可撤销。")
             }
         }
     }
@@ -104,16 +104,16 @@ struct AccountsView: View {
             if let last = appState.lastRefreshAt {
                 let cliPart: String = {
                     guard let cfg = state?.config, cfg.cliQuota, cfg.currentRefreshIntervalSeconds > 0 else {
-                        return "当前号 CLI 高频关"
+                        return "当前号自动刷新关"
                     }
-                    return "当前号每 \(cfg.currentRefreshIntervalSeconds)s 官方 CLI 刷新"
+                    return "当前号每 \(cfg.currentRefreshIntervalSeconds) 秒刷新"
                 }()
                 let oqPart: String = {
                     guard let cfg = state?.config, cfg.onlineQuota else {
                         return "备用号在线查额关"
                     }
                     let mins = max(1, cfg.onlineQuotaIntervalSeconds / 60)
-                    return "备用号每 \(mins)m 在线查额"
+                    return "备用号每 \(mins) 分钟刷新"
                 }()
                 Text("上次同步 \(StatusPalette.shortTime(last)) · \(cliPart) · \(oqPart)")
                     .font(.caption)
@@ -124,7 +124,7 @@ struct AccountsView: View {
                     .foregroundColor(.secondary)
             }
             Spacer()
-            Text("缺样本 / 已过重置 / 待刷新均显示未知，绝不推算 100%")
+            Text("未知额度不推算")
                 .font(.caption2)
                 .foregroundColor(.secondary)
         }
@@ -135,7 +135,7 @@ struct AccountsView: View {
         if let state = state {
             if let sErr = state.stateError {
                 AlertBannerCard(
-                    title: "台账 state.json 异常（已停止写入）",
+                    title: "台账文件异常（已停止写入）",
                     message: sErr,
                     tint: .red,
                     systemImage: "exclamationmark.octagon.fill",
@@ -147,7 +147,7 @@ struct AccountsView: View {
 
             if let cErr = state.configError {
                 AlertBannerCard(
-                    title: "配置 config.json 异常（已停止写入，原文件已保留）",
+                    title: "配置文件异常（已停止写入）",
                     message: cErr,
                     tint: .red,
                     systemImage: "exclamationmark.octagon.fill",
@@ -176,7 +176,7 @@ struct AccountsView: View {
             if state.pending == nil && state.current != nil && !state.currentConfirmed {
                 AlertBannerCard(
                     title: "当前账号尚未确认",
-                    message: "台账记录「\(state.current ?? "")」尚未与 ~/.codex/auth.json 完成身份核对。核实前不会标为已确认当前登录。",
+                    message: "台账记录「\(state.current ?? "")」尚未与本地登录完成核对。",
                     tint: .orange,
                     systemImage: "questionmark.circle.fill",
                     actionTitle: "立即巡检核实"
@@ -228,7 +228,7 @@ struct AccountsView: View {
                     .font(.title3)
                     .foregroundColor(.red)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("需人工恢复：存在未完成的事务记录（pending.json）")
+                    Text("需人工恢复：上次切换未完成")
                         .font(.headline)
                         .foregroundColor(.red)
                     Text("阶段：\(pending.phase) · 从「\(pending.from ?? "无")」→「\(pending.to ?? "无")」· 开始时间：\(StatusPalette.formatTimestamp(pending.startedAt))")
@@ -280,7 +280,7 @@ struct AccountsView: View {
             VStack(spacing: 6) {
                 Text("开始登记你的第一个 Codex 账号")
                     .font(.title3.bold())
-                Text("凭证快照直接加密存入 macOS Keychain（原生 Security.framework），面板轮询不读取任何 token。")
+                Text("凭证加密保存在系统钥匙串，后台同步不读取任何令牌。")
                     .font(.callout)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -300,10 +300,10 @@ struct AccountsView: View {
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         } else if !auth.exists {
-                            Text("未检测到 ~/.codex/auth.json")
+                            Text("未检测到 Codex 本地登录")
                                 .font(.callout.weight(.semibold))
                                 .foregroundColor(.orange)
-                            Text("请先在 Codex 客户端完成账号登录，再点击下方按钮或顶部「刷新」。")
+                            Text("请先在 Codex 登录账号，再点击下方按钮登记。")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         } else {
@@ -508,13 +508,13 @@ struct AccountsView: View {
                     }
 
                     HStack(spacing: 8) {
-                        Text("account_id：\(StatusPalette.shortAccountId(acct.accountId))")
+                        Text("编号：\(StatusPalette.shortAccountId(acct.accountId))")
                             .font(.caption.monospaced())
                             .foregroundColor(.secondary)
                         if let src = acct.quotaSource, !src.isEmpty {
                             let label: String = {
                                 switch src {
-                                case "codex-cli": return "来源：官方 CLI"
+                                case "codex-cli": return "来源：官方客户端"
                                 case "online": return "来源：在线接口"
                                 case "session": return "来源：本地会话"
                                 default: return "来源：\(src)"
@@ -529,6 +529,7 @@ struct AccountsView: View {
                         if let cfg = state?.config {
                             Button("自动切换阈值 ≤\(Int(cfg.thresholdPercent))%") {
                                 appState.selectedSection = .settings
+                                appState.selectedSettingsTab = .switching
                             }
                             .buttonStyle(.link)
                             .font(.caption)
@@ -727,7 +728,7 @@ struct AccountsView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "person.badge.plus")
                         .foregroundColor(.secondary)
-                    Text("已登记 1 个账号；在 Codex 中切号登录后点击右上角「+ 登记当前登录」添加备用号，即可启用自动切换与轮换。")
+                    Text("已登记 1 个账号；在 Codex 登录其他账号后，点右上角「+ 登记账号」添加备用号。")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     Spacer()
@@ -1222,13 +1223,13 @@ struct AddAccountSheet: View {
                         .foregroundColor(auth.valid ? .green : .orange)
                     VStack(alignment: .leading, spacing: 2) {
                         if auth.valid {
-                            Text("已检测到有效登录文件（\(auth.authMode ?? "file")）")
+                            Text("已检测到有效登录（\(auth.authMode ?? "file")）")
                                 .font(.callout.weight(.medium))
-                            Text("account_id：\(StatusPalette.shortAccountId(auth.accountId))")
+                            Text("编号：\(StatusPalette.shortAccountId(auth.accountId))")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         } else if !auth.exists {
-                            Text("未找到 ~/.codex/auth.json，请先在 Codex 登录账号")
+                            Text("未检测到本地登录，请先在 Codex 登录账号")
                                 .font(.callout.weight(.medium))
                                 .foregroundColor(.orange)
                         } else {
@@ -1251,8 +1252,8 @@ struct AddAccountSheet: View {
                         Text(item.label).tag(item.value)
                     }
                 }
-                Toggle("强制重绑已有别名（--force-rebind）", isOn: $vm.forceRebind)
-                Text("仅当同名别名已绑定另一个账号时才需要勾选；重绑会清空旧额度窗口记录。")
+                Toggle("强制重绑已有别名", isOn: $vm.forceRebind)
+                Text("仅同名别名需改绑新账号时勾选，会清空旧窗口记录。")
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
@@ -1267,7 +1268,7 @@ struct AddAccountSheet: View {
             HStack {
                 Spacer()
                 Button("取消") { dismiss() }
-                Button("保存到 Keychain") {
+                Button("保存账号") {
                     let trimmed = vm.name.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !trimmed.isEmpty else {
                         vm.localError = "请输入账号别名"
@@ -1311,10 +1312,10 @@ struct RecoverSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("人工恢复（解除 pending.json）", systemImage: "wrench.and.screwdriver.fill")
+            Label("人工恢复", systemImage: "wrench.and.screwdriver.fill")
                 .font(.title3.bold())
 
-            Text("核对 Codex 实际登录账号后选择对应操作。如存在 ~/.codex/.auth.*.tmp 残留文件，请先清理。")
+            Text("核对 Codex 实际登录账号后选择对应操作；如有残留临时文件请先清理。")
                 .font(.caption)
                 .foregroundColor(.secondary)
 
@@ -1340,9 +1341,9 @@ struct RecoverSheet: View {
                 }
             } else if vm.mode == .registerCurrent {
                 TextField("要绑定/登记的账号名", text: $vm.selectedName)
-                Toggle("强制重绑已有别名（--force-rebind）", isOn: $vm.forceRebind)
+                Toggle("强制重绑已有别名", isOn: $vm.forceRebind)
             } else {
-                Text("仅在确认 ~/.codex/auth.json 不存在时可用，将清空当前号确认状态并解除 pending。")
+                Text("仅在确认本地无登录文件时可用，将清空当前号确认状态。")
                     .font(.caption)
                     .foregroundColor(.orange)
             }
@@ -1438,7 +1439,7 @@ struct EditAccountSheet: View {
                 }
                 TextField("备注（最多 120 字）", text: $vm.note)
                 Toggle("参与自动轮换与「一键切最优号」", isOn: $vm.autoSwitchEnabled)
-                Text("关闭后该账号标为「仅手动」，自动切号与 switch-best 会跳过它，仍可随时手动切换。")
+                Text("关闭后标为「仅手动」，自动切号与一键最优都会跳过它，仍可手动切换。")
                     .font(.caption2)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

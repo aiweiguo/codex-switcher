@@ -83,7 +83,7 @@ struct MenuBarPopoverView: View {
                                     .foregroundColor(.secondary)
                             }
                             .buttonStyle(.borderless)
-                            .help("立即通过官方 CLI 刷新当前号额度")
+                            .help("立即刷新当前号额度")
                             .disabled(!appState.canMutate)
 
                             Text(StatusPalette.formatPercent(acct.primaryPercent))
@@ -167,13 +167,13 @@ struct MenuBarPopoverView: View {
     private var alertSection: some View {
         VStack(alignment: .leading, spacing: 5) {
             if let sErr = appState.uiState?.stateError {
-                Label("state.json 异常：\(sErr)", systemImage: "exclamationmark.triangle.fill")
+                Label("台账文件异常：\(sErr)", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption2)
                     .foregroundColor(.red)
                     .lineLimit(2)
             }
             if let cErr = appState.uiState?.configError {
-                Label("config.json 异常：\(cErr)", systemImage: "exclamationmark.triangle.fill")
+                Label("配置文件异常：\(cErr)", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption2)
                     .foregroundColor(.red)
                     .lineLimit(2)
@@ -426,6 +426,13 @@ struct MenuBarPopoverView: View {
                             }
                         }
                     }
+                }
+
+                Button {
+                    closePopover()
+                    appState.openUpdatesPage(autoCheck: true)
+                } label: {
+                    Label("检查更新…", systemImage: "arrow.down.circle")
                 }
 
                 Divider()

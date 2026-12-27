@@ -86,6 +86,24 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     }
 }
 
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case appearance
+    case switching
+    case ignite
+    case resumeAndBackup
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .appearance: return "外观与热键"
+        case .switching: return "切号与刷新"
+        case .ignite: return "自动点火"
+        case .resumeAndBackup: return "更新与备份"
+        }
+    }
+}
+
 struct CodexModelOption: Codable, Identifiable, Equatable {
     let slug: String
     let displayName: String
