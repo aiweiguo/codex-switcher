@@ -42,6 +42,7 @@ CONFIG = HOME_DIR / "config.json"
 LOCK_FILE = HOME_DIR / ".lock"
 PENDING = HOME_DIR / "pending.json"
 LAST_ERROR = HOME_DIR / "last_error.json"
+NOTIFY_EVENTS = HOME_DIR / "notify_events.jsonl"
 DEFAULTS = {"threshold_percent": 5, "ignite_enabled": False, "ignite_model": "",
             "ignite_command": [], "online_quota": False, "cli_quota": True,
             "restart_app": False, "quiet_start_hour": 23, "quiet_end_hour": 7,
@@ -65,6 +66,7 @@ def _config_path(): return HOME_DIR / "config.json"
 def _lock_path(): return HOME_DIR / ".lock"
 def _pending_path(): return HOME_DIR / "pending.json"
 def _last_error_path(): return HOME_DIR / "last_error.json"
+def _notify_events_path(): return HOME_DIR / "notify_events.jsonl"
 
 # ---------- 异常（消息与错误码均不含凭证 / 子进程 stderr 原文） ----------
 class SwitcherError(RuntimeError):
@@ -1166,17 +1168,46 @@ def run_config_command(cmd, env, timeout=120, stage="command"):
 def _clean_notify(s):
     return str(s).replace("\\", "/").replace('"', "'").replace("\n", " ")
 
-def notify(title, msg):
+def notify(title, msg, kind="info", account=None, resume_message=None, app_name=None):
     if os.environ.get("CODEX_SWITCHER_DISABLE_NOTIFY") == "1":
         return True
-    r = subprocess.run(["osascript", "-e",
-                        f'display notification "{_clean_notify(msg)}" '
-                        f'with title "{_clean_notify(title)}"'],
-                       capture_output=True)
-    if r.returncode != 0:
-        print(f"[notify] 通知失败（错误码 notify_exit_{r.returncode}）")
+    ev = {
+        "id": str(uuid.uuid4()),
+        "ts": time.time(),
+        "kind": str(kind or "info"),
+        "title": _clean_notify(title),
+        "message": _clean_notify(msg),
+        "account": str(account) if account else None,
+        "resume_message": str(resume_message) if resume_message else None,
+        "app_name": str(app_name) if app_name else None,
+    }
+    try:
+        path = _notify_events_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        existing_lines = []
+        if path.exists():
+            try:
+                existing_lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            except Exception:
+                existing_lines = []
+        existing_lines.append(json.dumps(ev, ensure_ascii=False))
+        kept = existing_lines[-30:]
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(kept) + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, path)
+            _fsync_dir(path.parent)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        return True
+    except Exception as e:
+        print(f"[notify] 写入通知队列失败（{type(e).__name__}）")
         return False
-    return True
 
 def _resolve_app_bundle_id(target):
     try:
@@ -1264,7 +1295,11 @@ def auto_resume(cfg, new_name):
         return
     restart_desktop(cfg.get("codex_app_name", "Codex"))
     notify("Codex 已自动切换",
-           f"已切到 {new_name}，请在原对话发「{cfg.get('resume_message', '继续')}」")
+           f"已切到 {new_name}，请在原对话发「{cfg.get('resume_message', '继续')}」",
+           kind="switch_resume",
+           account=new_name,
+           resume_message=cfg.get("resume_message", "继续"),
+           app_name=cfg.get("codex_app_name", "Codex"))
     print("[resume] 已重启桌面版并通知（续跑消息需手动发）")
 
 # ---------- 在线额度 / 点火（内部接口，默认关） ----------
@@ -2554,7 +2589,8 @@ def cmd_watch(kc, st, args):
                 if r_a is not None and r_a > threshold:
                     marker = e.get("resets_at") if _is_num(e.get("resets_at")) else e.get("weekly_resets_at")
                     if _is_num(marker) and e.get("last_recovery_notified_for") != marker:
-                        notify("Codex 账号已恢复", f"{n} 额度已恢复（{r_a:.0f}%）")
+                        notify("Codex 账号已恢复", f"{n} 额度已恢复（{r_a:.0f}%）",
+                               kind="recovery", account=n)
                         e["last_recovery_notified_for"] = float(marker)
         if cur and fresh_current:
             r, _is_sw = effective_usable(ledger(st, cur))
@@ -2587,7 +2623,10 @@ def cmd_watch(kc, st, args):
                                 write_last_error("resume", e)
                                 print(f"[resume] 失败（{_error_code(e)}）")
                                 if notify_on and cfg.get("notify_on_switch", True):
-                                    notify("Codex 已切换", f"已切到 {best}，续跑失败请手动继续")
+                                    notify("Codex 已切换", f"已切到 {best}，续跑失败请手动继续",
+                                           kind="switch_resume", account=best,
+                                           resume_message=cfg.get("resume_message", "继续"),
+                                           app_name=cfg.get("codex_app_name", "Codex"))
                         elif cfg.get("restart_app"):
                             try:
                                 restart_desktop(cfg.get("codex_app_name", "Codex"))
@@ -2595,9 +2634,13 @@ def cmd_watch(kc, st, args):
                                 write_last_error("restart", e)
                                 print(f"[restart] 失败（{_error_code(e)}）")
                             if notify_on and cfg.get("notify_on_switch", True):
-                                notify("Codex 已自动切换", f"已从 {cur} 自动切到 {best}")
+                                notify("Codex 已自动切换", f"已从 {cur} 自动切到 {best}",
+                                       kind="switch", account=best,
+                                       app_name=cfg.get("codex_app_name", "Codex"))
                         elif notify_on and cfg.get("notify_on_switch", True):
-                            notify("Codex 已自动切换", f"已从 {cur} 自动切到 {best}")
+                            notify("Codex 已自动切换", f"已从 {cur} 自动切到 {best}",
+                                   kind="switch", account=best,
+                                   app_name=cfg.get("codex_app_name", "Codex"))
                     else:
                         print(f"[watch] {cur} 剩余 {r:.1f}%，无已知额度高于阈值的可用备用号"
                               f"（未知/待刷新不选）")
@@ -2605,7 +2648,8 @@ def cmd_watch(kc, st, args):
                             sr_name, sr_ts = _soonest_exhausted_reset(st.get("accounts"), time.time(), threshold)
                             hint = (f"；最快恢复：{sr_name} {_fmt_reset_text(sr_ts, time.time())}"
                                     if sr_name and sr_ts else "")
-                            notify("Codex 账号池已耗尽", f"当前 {cur} 仅剩 {r:.0f}%，暂无可用备用号{hint}")
+                            notify("Codex 账号池已耗尽", f"当前 {cur} 仅剩 {r:.0f}%，暂无可用备用号{hint}",
+                                   kind="exhausted", account=cur)
         if cfg.get("ignite_enabled"):
             offsets = _multi_window_offsets(st, cfg)
             for n in list(st.get("accounts", {})):
@@ -2639,7 +2683,8 @@ def cmd_watch(kc, st, args):
                             now_pre < res_p <= now_pre + pre_mins * 60 and
                             e.get("last_prereset_notified_for") != float(res_p)):
                         mins_left = max(1, int((res_p - now_pre) // 60))
-                        notify("Codex 账号即将重置", f"{n} 将在约 {mins_left} 分钟后重置恢复")
+                        notify("Codex 账号即将重置", f"{n} 将在约 {mins_left} 分钟后重置恢复",
+                               kind="prereset", account=n)
                         e["last_prereset_notified_for"] = float(res_p)
         try:
             save_state(st)

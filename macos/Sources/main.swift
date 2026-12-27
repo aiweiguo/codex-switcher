@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var appState: AppState!
     private var statusBarController: StatusBarController!
     private var hotKeyManager: HotKeyManager!
+    private var toastController: NotificationToastController!
     private var dashboardWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -32,6 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self?.showDashboardWindow()
             }
             self.statusBarController = StatusBarController(appState: self.appState)
+            self.toastController = NotificationToastController(appState: self.appState)
+            self.appState.onToastVisibilityChanged = { [weak self] visible in
+                self?.toastController.sync(visible: visible)
+            }
             self.hotKeyManager = HotKeyManager()
             self.hotKeyManager.onTogglePopover = { [weak self] in
                 self?.statusBarController.togglePopoverFromHotKey()

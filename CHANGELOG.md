@@ -4,6 +4,12 @@ All notable changes to **Codex Switcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.7] - 2026-12-27
+
+### Added
+- **Native frosted-glass floating notifications (`NotificationToastPanel.swift`)**: replaced `osascript display notification` (which displayed the Script Editor icon and launched Script Editor when clicked) with a non-activating floating toast card inside `Codex Switcher.app`, featuring the app's own icon, status color accent, countdown bar, and one-click actions (including **`复制「继续」并切到 Codex`** on auto-switch).
+- Structured `0600` notification queue (`~/.codex-switcher/notify_events.jsonl`, capped at 30 entries) written atomically by `notify()`.
+
 ## [1.7.6] - 2026-12-27
 
 ### Fixed

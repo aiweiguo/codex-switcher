@@ -948,6 +948,32 @@ class T(unittest.TestCase):
             self.assertTrue(cs.notify("Codex 账号池已耗尽", "测试静默"))
             srun.assert_not_called()
 
+    def test_notify_writes_jsonl_queue_without_osascript(self):
+        with mock.patch.dict(os.environ, {"CODEX_SWITCHER_DISABLE_NOTIFY": "0"}), \
+             mock.patch.object(cs.subprocess, "run") as srun:
+            qpath = cs._notify_events_path()
+            qpath.unlink(missing_ok=True)
+            for i in range(35):
+                ok = cs.notify(
+                    f"Codex 已自动切换 #{i}",
+                    "已切到 003，请在原对话发「继续」",
+                    kind="switch_resume",
+                    account="003",
+                    resume_message="继续",
+                    app_name="Codex",
+                )
+                self.assertTrue(ok)
+            srun.assert_not_called()
+            self.assertTrue(qpath.exists())
+            self.assertEqual(os.stat(qpath).st_mode & 0o777, 0o600)
+            rows = [json.loads(line) for line in qpath.read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertEqual(len(rows), 30)
+            self.assertEqual(rows[-1]["kind"], "switch_resume")
+            self.assertEqual(rows[-1]["account"], "003")
+            self.assertEqual(rows[-1]["resume_message"], "继续")
+            self.assertEqual(rows[-1]["app_name"], "Codex")
+            self.assertIn("#34", rows[-1]["title"])
+
     def test_watch_ignites_before_online_quota_overwrites_resets_at(self):
         kc, st = self.kc_ab()
         now = time.time()

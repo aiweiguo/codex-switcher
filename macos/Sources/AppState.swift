@@ -68,6 +68,8 @@ final class AppState: ObservableObject {
     @Published var historyHours: Int = 24
     @Published var isCodexAppRunning: Bool = false
     @Published var postSwitchRestartHintAccount: String? = nil
+    @Published var activeToast: ActiveToast? = nil
+    @Published var toastTick = Date()
 
     private static let appearanceKey = "codex_switcher.appearance_mode"
     private static let menuBarModeKey = "codex_switcher.menu_bar_mode"
@@ -85,14 +87,25 @@ final class AppState: ObservableObject {
     var onHotKeysPreferenceChanged: ((Bool) -> Void)?
     var onHideDockPreferenceChanged: ((Bool) -> Void)?
     var onAppearanceChanged: ((AppAppearanceMode) -> Void)?
+    var onToastVisibilityChanged: ((Bool) -> Void)?
 
     private var timer: Timer?
+    private var toastPollTimer: Timer?
     private var activeObserver: NSObjectProtocol?
     private var bannerDismissTask: Task<Void, Never>?
     private var popoverDismissTask: Task<Void, Never>?
     private var lastCurrentRefreshAt: Date?
     private var isRefreshingCurrent = false
     private let refreshInterval: TimeInterval = 15
+    private var lastSeenToastIDs: Set<String> = []
+    private var lastToastFileMtime: Date = .distantPast
+    private let toastPollCutoff: Double = Date().timeIntervalSince1970 - 3.0
+    private let notifyEventsURL: URL = {
+        let envHome = ProcessInfo.processInfo.environment["CODEX_SWITCHER_HOME"]
+        let dir = envHome.map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex-switcher")
+        return dir.appendingPathComponent("notify_events.jsonl")
+    }()
 
     var hasPending: Bool { uiState?.pending != nil }
     var hasCorruptFiles: Bool {
@@ -158,6 +171,7 @@ final class AppState: ObservableObject {
 
     deinit {
         timer?.invalidate()
+        toastPollTimer?.invalidate()
         bannerDismissTask?.cancel()
         popoverDismissTask?.cancel()
         if let obs = activeObserver {
@@ -196,6 +210,95 @@ final class AppState: ObservableObject {
                 await self.refresh(silent: true)
             }
         }
+        toastPollTimer?.invalidate()
+        toastPollTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            Task { @MainActor in
+                self.pollNotifyEvents()
+            }
+        }
+    }
+
+    private func pollNotifyEvents() {
+        let now = Date()
+        if let toast = activeToast {
+            toastTick = now
+            if now >= toast.expiresAt {
+                activeToast = nil
+                onToastVisibilityChanged?(false)
+            }
+        }
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: notifyEventsURL.path),
+              let attrs = try? fm.attributesOfItem(atPath: notifyEventsURL.path),
+              let mtime = attrs[.modificationDate] as? Date,
+              mtime > lastToastFileMtime else {
+            return
+        }
+        lastToastFileMtime = mtime
+        guard let raw = try? String(contentsOf: notifyEventsURL, encoding: .utf8) else { return }
+        let decoder = JSONDecoder()
+        var newest: ToastNotificationEvent?
+        for line in raw.split(separator: "\n") {
+            guard let data = String(line).data(using: .utf8),
+                  let ev = try? decoder.decode(ToastNotificationEvent.self, from: data) else {
+                continue
+            }
+            if ev.ts >= toastPollCutoff && !lastSeenToastIDs.contains(ev.id) {
+                lastSeenToastIDs.insert(ev.id)
+                newest = ev
+            }
+        }
+        if lastSeenToastIDs.count > 200 {
+            lastSeenToastIDs = Set(lastSeenToastIDs.prefix(100))
+        }
+        if let ev = newest {
+            activeToast = ActiveToast(
+                event: ev,
+                shownAt: now,
+                expiresAt: now.addingTimeInterval(ev.durationSeconds)
+            )
+            toastTick = now
+            let soundName = (ev.kind == "switch_resume" || ev.kind == "switch" || ev.kind == "recovery") ? "Glass" : "Tink"
+            NSSound(named: soundName)?.play()
+            onToastVisibilityChanged?(true)
+        }
+    }
+
+    func dismissToast() {
+        activeToast = nil
+        onToastVisibilityChanged?(false)
+    }
+
+    func openCodexApp(appName: String? = nil) {
+        let matches = matchingCodexRunningApps()
+        if let running = matches.first {
+            running.activate(options: [.activateAllWindows])
+            return
+        }
+        let target = (appName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            ? appName!.trimmingCharacters(in: .whitespacesAndNewlines)
+            : codexTargetAppName
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex") {
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+            return
+        }
+        let candidate = URL(fileURLWithPath: "/Applications/\(target).app")
+        if FileManager.default.fileExists(atPath: candidate.path) {
+            NSWorkspace.shared.openApplication(at: candidate, configuration: NSWorkspace.OpenConfiguration())
+            return
+        }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        p.arguments = ["-a", target]
+        try? p.run()
+    }
+
+    func copyResumeAndOpenCodex(message: String, appName: String? = nil) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(message, forType: .string)
+        openCodexApp(appName: appName)
+        dismissToast()
     }
 
     func refresh(silent: Bool = false) async {
