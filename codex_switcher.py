@@ -1163,19 +1163,78 @@ def notify(title, msg):
         return False
     return True
 
-def restart_desktop(app_name=None):
+def _resolve_app_bundle_id(target):
+    try:
+        r = subprocess.run(
+            ["osascript", "-e", f'id of application "{_clean_notify(target)}"'],
+            capture_output=True, text=True, timeout=5,
+        )
+        if r.returncode == 0:
+            bid = (r.stdout or "").strip()
+            if bid:
+                return bid
+    except Exception:
+        pass
+    return None
+
+def _is_app_running(target, bundle_id=None):
+    if bundle_id:
+        try:
+            r = subprocess.run(
+                ["/usr/bin/lsappinfo", "find", f"bundleid={bundle_id}"],
+                capture_output=True, text=True, timeout=5,
+            )
+            if r.returncode == 0:
+                return bool((r.stdout or "").strip())
+        except Exception:
+            pass
+    try:
+        r = subprocess.run(["pgrep", "-x", target], capture_output=True, timeout=5)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+def restart_desktop(app_name=None, quit_timeout=12.0, launch_timeout=5.0, poll_interval=0.3):
     target = (app_name or "Codex").strip() or "Codex"
-    r = subprocess.run(["osascript", "-e",
-                        f'tell application "{_clean_notify(target)}" to quit'],
-                       capture_output=True)
-    if r.returncode != 0:
-        raise CommandError(f"重启桌面版失败（错误码 restart_exit_{r.returncode}）",
-                           f"restart_exit_{r.returncode}")
-    time.sleep(2)
-    r = subprocess.run(["open", "-a", target], capture_output=True)
-    if r.returncode != 0:
-        raise CommandError(f"打开桌面版失败（错误码 restart_exit_{r.returncode}）",
-                           f"restart_exit_{r.returncode}")
+    bundle_id = _resolve_app_bundle_id(target)
+    should_quit = _is_app_running(target, bundle_id) if bundle_id else True
+    if should_quit:
+        quit_expr = (
+            f'tell application id "{_clean_notify(bundle_id)}" to quit'
+            if bundle_id
+            else f'tell application "{_clean_notify(target)}" to quit'
+        )
+        r = subprocess.run(["osascript", "-e", quit_expr], capture_output=True, timeout=10)
+        if r.returncode != 0 and _is_app_running(target, bundle_id):
+            raise CommandError(f"重启桌面版失败（错误码 restart_exit_{r.returncode}）",
+                               f"restart_exit_{r.returncode}")
+
+    quit_deadline = time.monotonic() + max(0.0, float(quit_timeout))
+    exited = not _is_app_running(target, bundle_id)
+    while not exited and time.monotonic() < quit_deadline:
+        time.sleep(poll_interval)
+        exited = not _is_app_running(target, bundle_id)
+    if exited:
+        settle = min(0.6, max(0.0, float(poll_interval) * 2.0))
+        if settle > 0:
+            time.sleep(settle)
+
+    for _attempt in range(2):
+        launch_cmd = ["open", "-b", bundle_id] if bundle_id else ["open", "-a", target]
+        r = subprocess.run(launch_cmd, capture_output=True, timeout=10)
+        if r.returncode != 0 and bundle_id:
+            r = subprocess.run(["open", "-a", target], capture_output=True, timeout=10)
+        if r.returncode != 0:
+            raise CommandError(f"打开桌面版失败（错误码 restart_exit_{r.returncode}）",
+                               f"restart_exit_{r.returncode}")
+        launch_deadline = time.monotonic() + max(0.0, float(launch_timeout))
+        if _is_app_running(target, bundle_id):
+            return
+        while time.monotonic() < launch_deadline:
+            time.sleep(poll_interval)
+            if _is_app_running(target, bundle_id):
+                return
+    raise CommandError("重新打开桌面版后未检测到进程启动", "restart_not_running")
 
 def auto_resume(cfg, new_name):
     """自动续跑：优先跑 resume_command（程序+参数列表），否则重启桌面版

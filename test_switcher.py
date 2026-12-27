@@ -879,6 +879,68 @@ class T(unittest.TestCase):
                                   dict(os.environ), stage="resume")
         self.assertEqual(cm.exception.code, "resume_exit_3")
 
+    def test_restart_desktop_waits_for_exit_and_uses_bundle_id(self):
+        events = []
+        running_seq = iter([True, True, True, True, False, False, True])
+
+        def fake_is_running(target, bundle_id=None):
+            val = next(running_seq)
+            events.append(("running", target, bundle_id, val))
+            return val
+
+        def fake_run(cmd, capture_output=True, timeout=10, **kw):
+            events.append(("run", cmd))
+            return types.SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+
+        with mock.patch.object(cs, "_resolve_app_bundle_id", return_value="com.openai.codex"), \
+             mock.patch.object(cs, "_is_app_running", side_effect=fake_is_running), \
+             mock.patch.object(cs.subprocess, "run", side_effect=fake_run), \
+             mock.patch.object(cs.time, "sleep"):
+            cs.restart_desktop("Codex", quit_timeout=5.0, launch_timeout=2.0, poll_interval=0.01)
+
+        run_cmds = [e[1] for e in events if e[0] == "run"]
+        self.assertEqual(run_cmds[0], ["osascript", "-e", 'tell application id "com.openai.codex" to quit'])
+        self.assertEqual(run_cmds[1], ["open", "-b", "com.openai.codex"])
+        # Ensure open -b happened only after running returned False
+        open_idx = next(i for i, e in enumerate(events) if e[0] == "run" and e[1][0] == "open")
+        last_true_before_open = max(i for i, e in enumerate(events[:open_idx]) if e[0] == "running" and e[3] is True)
+        self.assertTrue(any(e[0] == "running" and e[3] is False for e in events[last_true_before_open:open_idx]))
+
+    def test_restart_desktop_retries_launch_if_process_not_up(self):
+        running_seq = iter([False, False, False, True])
+        open_calls = []
+
+        def fake_run(cmd, capture_output=True, timeout=10, **kw):
+            if cmd[0] == "open":
+                open_calls.append(cmd)
+            return types.SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+
+        with mock.patch.object(cs, "_resolve_app_bundle_id", return_value="com.openai.codex"), \
+             mock.patch.object(cs, "_is_app_running", side_effect=lambda *a, **k: next(running_seq)), \
+             mock.patch.object(cs.subprocess, "run", side_effect=fake_run), \
+             mock.patch.object(cs.time, "sleep"):
+            cs.restart_desktop("Codex", quit_timeout=1.0, launch_timeout=0.0, poll_interval=0.01)
+
+        self.assertEqual(len(open_calls), 2)
+        self.assertEqual(open_calls, [["open", "-b", "com.openai.codex"], ["open", "-b", "com.openai.codex"]])
+
+    def test_restart_desktop_fallback_without_bundle_id(self):
+        run_cmds = []
+        running_seq = iter([False, True])
+
+        def fake_run(cmd, capture_output=True, timeout=10, **kw):
+            run_cmds.append(cmd)
+            return types.SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+
+        with mock.patch.object(cs, "_resolve_app_bundle_id", return_value=None), \
+             mock.patch.object(cs, "_is_app_running", side_effect=lambda *a, **k: next(running_seq)), \
+             mock.patch.object(cs.subprocess, "run", side_effect=fake_run), \
+             mock.patch.object(cs.time, "sleep"):
+            cs.restart_desktop("Codex", quit_timeout=1.0, launch_timeout=1.0, poll_interval=0.01)
+
+        self.assertEqual(run_cmds[0], ["osascript", "-e", 'tell application "Codex" to quit'])
+        self.assertEqual(run_cmds[1], ["open", "-a", "Codex"])
+
     # ---------- 点火 ----------
     def test_ignite_due(self):
         cfg = {**cs.DEFAULTS}
