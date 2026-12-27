@@ -4,6 +4,12 @@ All notable changes to **Codex Switcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.9] - 2026-12-27
+
+### Fixed
+- **Reliably raise Codex desktop window above other windows**: `openCodexApp()` now matches only `.regular` foreground processes (`com.openai.codex`), unhides if hidden, calls `activate(options: [.activateAllWindows, .activateIgnoringOtherApps])`, and invokes `NSWorkspace.openApplication` with `activates = true`.
+- **Cleaner floating toast layout**: removed the top colored accent bar and bottom progress strip; placed a compact numeric countdown (`clock 9s`) in the bottom-left corner.
+
 ## [1.7.8] - 2026-12-27
 
 ### Changed

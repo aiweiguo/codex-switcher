@@ -42,21 +42,6 @@ private enum ToastTheme {
     )
 }
 
-private struct ToastAccentCap: Shape {
-    func path(in rect: CGRect) -> Path {
-        let r = min(rect.height, 4.0)
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
-        p.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
-        p.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - r), control: CGPoint(x: rect.minX, y: rect.maxY))
-        p.closeSubpath()
-        return p
-    }
-}
-
 struct ToastNotificationEvent: Codable, Identifiable, Equatable {
     let id: String
     let ts: Double
@@ -181,115 +166,102 @@ struct ToastCardView: View {
     var body: some View {
         if let toast = appState.activeToast {
             let ev = toast.event
-            let total = max(1.0, toast.expiresAt.timeIntervalSince(toast.shownAt))
             let rem = max(0.0, toast.expiresAt.timeIntervalSince(appState.toastTick))
-            let progress = min(1.0, max(0.0, rem / total))
+            let remInt = Int(ceil(rem))
 
-            VStack(spacing: 0) {
-                HStack {
-                    ToastAccentCap()
-                        .fill(ev.accentColor)
-                        .frame(height: 3.5)
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(alignment: .top, spacing: 11) {
+                    ZStack(alignment: .bottomTrailing) {
+                        Image(nsImage: NSApp.applicationIconImage)
+                            .resizable()
+                            .frame(width: 36, height: 36)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(ToastTheme.line, lineWidth: 1)
+                            )
+                        Image(systemName: ev.badgeSymbol)
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 15, height: 15)
+                            .background(ev.accentColor)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(ToastTheme.surface, lineWidth: 1.8))
+                            .offset(x: 3, y: 3)
+                    }
+                    .frame(width: 38, height: 38)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(ev.title)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(ToastTheme.ink)
+                            .lineLimit(1)
+                        Text(ev.message)
+                            .font(.system(size: 12))
+                            .foregroundColor(ToastTheme.ink2)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        appState.dismissToast()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(ToastTheme.ink3)
+                            .frame(width: 20, height: 20)
+                            .background(ToastTheme.grayTint)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("关闭提醒")
                 }
-                .padding(.horizontal, 24)
 
-                VStack(alignment: .leading, spacing: 11) {
-                    HStack(alignment: .top, spacing: 11) {
-                        ZStack(alignment: .bottomTrailing) {
-                            Image(nsImage: NSApp.applicationIconImage)
-                                .resizable()
-                                .frame(width: 36, height: 36)
-                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .stroke(ToastTheme.line, lineWidth: 1)
-                                )
-                            Image(systemName: ev.badgeSymbol)
-                                .font(.system(size: 8.5, weight: .bold))
-                                .foregroundColor(.white)
-                                .frame(width: 15, height: 15)
-                                .background(ev.accentColor)
-                                .clipShape(Circle())
-                                .overlay(Circle().stroke(ToastTheme.surface, lineWidth: 1.8))
-                                .offset(x: 3, y: 3)
-                        }
-                        .frame(width: 38, height: 38)
+                // Bottom row: numeric countdown bottom-left, crisp buttons right
+                HStack(spacing: 8) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 10, weight: .medium))
+                        Text("\(remInt)s")
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                    }
+                    .foregroundColor(ToastTheme.ink3)
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(ev.title)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(ToastTheme.ink)
-                                .lineLimit(1)
-                            Text(ev.message)
-                                .font(.system(size: 12))
-                                .foregroundColor(ToastTheme.ink2)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        Spacer(minLength: 4)
-
-                        Button {
+                    Spacer(minLength: 4)
+                    if ev.kind == "switch_resume" {
+                        let resumeMsg = (ev.resumeMessage?.isEmpty == false) ? ev.resumeMessage! : "继续"
+                        secondaryButton("切到 Codex") {
+                            appState.openCodexApp(appName: ev.appName)
                             appState.dismissToast()
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(ToastTheme.ink3)
-                                .frame(width: 20, height: 20)
-                                .background(ToastTheme.grayTint)
-                                .clipShape(Circle())
                         }
-                        .buttonStyle(.plain)
-                        .help("关闭提醒")
-                    }
-
-                    // Crisp custom buttons (never dimmed in non-activating panels)
-                    HStack(spacing: 8) {
-                        Spacer(minLength: 0)
-                        if ev.kind == "switch_resume" {
-                            let resumeMsg = (ev.resumeMessage?.isEmpty == false) ? ev.resumeMessage! : "继续"
-                            secondaryButton("切到 Codex") {
-                                appState.openCodexApp(appName: ev.appName)
-                                appState.dismissToast()
-                            }
-                            primaryAmberButton("复制「\(resumeMsg)」并切到 Codex") {
-                                appState.copyResumeAndOpenCodex(message: resumeMsg, appName: ev.appName)
-                            }
-                        } else if ev.kind == "switch" {
-                            secondaryButton("打开面板") {
-                                appState.dismissToast()
-                                appState.onOpenDashboard?()
-                            }
-                            primaryAmberButton("切到 Codex") {
-                                appState.openCodexApp(appName: ev.appName)
-                                appState.dismissToast()
-                            }
-                        } else {
-                            secondaryButton("知道了") {
-                                appState.dismissToast()
-                            }
-                            primaryInkButton("打开面板") {
-                                appState.dismissToast()
-                                appState.selectedSection = .accounts
-                                appState.onOpenDashboard?()
-                            }
+                        primaryAmberButton("复制「\(resumeMsg)」并切到 Codex") {
+                            appState.copyResumeAndOpenCodex(message: resumeMsg, appName: ev.appName)
+                        }
+                    } else if ev.kind == "switch" {
+                        secondaryButton("打开面板") {
+                            appState.dismissToast()
+                            appState.onOpenDashboard?()
+                        }
+                        primaryAmberButton("切到 Codex") {
+                            appState.openCodexApp(appName: ev.appName)
+                            appState.dismissToast()
+                        }
+                    } else {
+                        secondaryButton("知道了") {
+                            appState.dismissToast()
+                        }
+                        primaryInkButton("打开面板") {
+                            appState.dismissToast()
+                            appState.selectedSection = .accounts
+                            appState.onOpenDashboard?()
                         }
                     }
                 }
-                .padding(.horizontal, 15)
-                .padding(.top, 11)
-                .padding(.bottom, 13)
-
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(ToastTheme.line)
-                        Rectangle()
-                            .fill(ev.accentColor.opacity(0.65))
-                            .frame(width: geo.size.width * CGFloat(progress))
-                    }
-                }
-                .frame(height: 2)
             }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 14)
             .frame(width: 376)
             .background(ToastTheme.surface)
             .overlay(

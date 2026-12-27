@@ -271,21 +271,32 @@ final class AppState: ObservableObject {
     }
 
     func openCodexApp(appName: String? = nil) {
-        let matches = matchingCodexRunningApps()
-        if let running = matches.first {
-            running.activate(options: [.activateAllWindows])
+        let cfg = NSWorkspace.OpenConfiguration()
+        cfg.activates = true
+
+        let regularByBid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex")
+            .first(where: { $0.activationPolicy == .regular })
+        let running = regularByBid ?? matchingCodexRunningApps().first(where: { $0.activationPolicy == .regular })
+        if let app = running {
+            if app.isHidden {
+                app.unhide()
+            }
+            app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+            if let url = app.bundleURL {
+                NSWorkspace.shared.openApplication(at: url, configuration: cfg)
+            }
             return
         }
         let target = (appName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
             ? appName!.trimmingCharacters(in: .whitespacesAndNewlines)
             : codexTargetAppName
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex") {
-            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+            NSWorkspace.shared.openApplication(at: url, configuration: cfg)
             return
         }
         let candidate = URL(fileURLWithPath: "/Applications/\(target).app")
         if FileManager.default.fileExists(atPath: candidate.path) {
-            NSWorkspace.shared.openApplication(at: candidate, configuration: NSWorkspace.OpenConfiguration())
+            NSWorkspace.shared.openApplication(at: candidate, configuration: cfg)
             return
         }
         let p = Process()
