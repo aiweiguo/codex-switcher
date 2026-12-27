@@ -122,15 +122,27 @@ struct DashboardView: View {
                     .help("核实当前身份并刷新全部账号额度")
                     .disabled(!appState.canMutate)
 
-                    Button {
-                        appState.showAddSheet = true
-                    } label: {
-                        Label("登记账号", systemImage: "plus")
-                            .labelStyle(.titleAndIcon)
+                    if appState.selectedSection == .accounts {
+                        Button {
+                            appState.showAddSheet = true
+                        } label: {
+                            Label("登记账号", systemImage: "plus")
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .help("将当前 Codex 登录保存到系统钥匙串")
+                        .disabled(!appState.canMutate)
+                    } else {
+                        Button {
+                            appState.showAddSheet = true
+                        } label: {
+                            Label("登记账号", systemImage: "plus")
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(.bordered)
+                        .help("将当前 Codex 登录保存到系统钥匙串")
+                        .disabled(!appState.canMutate)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .help("将当前 Codex 登录保存到系统钥匙串")
-                    .disabled(!appState.canMutate)
                 }
             }
             .navigationTitle(appState.selectedSection.title)
@@ -191,8 +203,8 @@ struct DashboardView: View {
     }
 
     private var appVersionText: String {
-        let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.0"
-        return "Codex Switcher v\(ver)"
+        let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.7.2"
+        return "v\(ver)"
     }
 
     private var sidebarFooter: some View {

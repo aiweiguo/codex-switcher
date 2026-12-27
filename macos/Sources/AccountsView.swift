@@ -49,7 +49,6 @@ struct AccountsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                syncMetaLine
                 bannersSection
 
                 if isEmptyAccounts {
@@ -99,35 +98,21 @@ struct AccountsView: View {
         }
     }
 
-    private var syncMetaLine: some View {
-        HStack(spacing: 8) {
-            if let last = appState.lastRefreshAt {
-                let cliPart: String = {
-                    guard let cfg = state?.config, cfg.cliQuota, cfg.currentRefreshIntervalSeconds > 0 else {
-                        return "当前号自动刷新关"
-                    }
-                    return "当前号每 \(cfg.currentRefreshIntervalSeconds) 秒刷新"
-                }()
-                let oqPart: String = {
-                    guard let cfg = state?.config, cfg.onlineQuota else {
-                        return "备用号在线查额关"
-                    }
-                    let mins = max(1, cfg.onlineQuotaIntervalSeconds / 60)
-                    return "备用号每 \(mins) 分钟刷新"
-                }()
-                Text("上次同步 \(StatusPalette.shortTime(last)) · \(cliPart) · \(oqPart)")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            } else {
-                Text("正在同步本机状态…")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+    private var refreshPolicyTooltip: String {
+        let cliPart: String = {
+            guard let cfg = state?.config, cfg.cliQuota, cfg.currentRefreshIntervalSeconds > 0 else {
+                return "当前号自动刷新已关闭"
             }
-            Spacer()
-            Text("未知额度不推算")
-                .font(.caption2)
-                .foregroundColor(.secondary)
-        }
+            return "当前号每 \(cfg.currentRefreshIntervalSeconds) 秒刷新"
+        }()
+        let oqPart: String = {
+            guard let cfg = state?.config, cfg.onlineQuota else {
+                return "备用号在线查额已关闭"
+            }
+            let mins = max(1, cfg.onlineQuotaIntervalSeconds / 60)
+            return "备用号每 \(mins) 分钟刷新"
+        }()
+        return "\(cliPart) · \(oqPart) · 未知额度不推算"
     }
 
     @ViewBuilder
@@ -378,77 +363,129 @@ struct AccountsView: View {
     }
 
     private func poolSummaryBanner(_ ps: PoolSummary) -> some View {
-        HStack(spacing: 12) {
-            Label("账号池：可用 \(ps.availableCount)/\(ps.totalCount)", systemImage: ps.availableCount > 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .font(.callout.weight(.semibold))
-                .foregroundColor(ps.availableCount > 0 ? .green : .red)
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                Label("账号池：可用 \(ps.availableCount)/\(ps.totalCount)", systemImage: ps.availableCount > 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundColor(ps.availableCount > 0 ? .green : .red)
 
-            if let allAccts = state?.accounts, !allAccts.isEmpty {
-                HStack(spacing: 3) {
-                    ForEach(allAccts) { a in
-                        RoundedRectangle(cornerRadius: 2.5)
-                            .fill(StatusPalette.swiftUIColor(for: a.primaryColor).opacity(a.primaryPercent == nil ? 0.45 : 0.92))
-                            .frame(width: a.isCurrent ? 14 : 10, height: 10)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 2.5)
-                                    .stroke(a.isCurrent ? Color.primary.opacity(0.65) : Color.clear, lineWidth: 1)
-                            )
-                            .help("\(a.name)\(a.isCurrent ? "（当前）" : "") · \(StatusPalette.formatPercent(a.primaryPercent)) · \(a.primaryResetText)")
+                if let allAccts = state?.accounts, !allAccts.isEmpty {
+                    HStack(spacing: 3) {
+                        ForEach(allAccts) { a in
+                            RoundedRectangle(cornerRadius: 2.5)
+                                .fill(StatusPalette.swiftUIColor(for: a.primaryColor).opacity(a.primaryPercent == nil ? 0.45 : 0.92))
+                                .frame(width: a.isCurrent ? 14 : 10, height: 10)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 2.5)
+                                        .stroke(a.isCurrent ? Color.primary.opacity(0.65) : Color.clear, lineWidth: 1)
+                                )
+                                .help("\(a.name)\(a.isCurrent ? "（当前）" : "") · \(StatusPalette.formatPercent(a.primaryPercent)) · \(a.primaryResetText)")
+                        }
                     }
                 }
-            }
 
-            Text("耗尽 \(ps.exhaustedCount) · 未知 \(ps.unknownCount)")
-                .font(.caption)
-                .foregroundColor(.secondary)
-
-            if let sr = ps.soonestResetText {
-                Text("· 最快恢复：\(sr)")
+                Text("耗尽 \(ps.exhaustedCount) · 未知 \(ps.unknownCount)")
                     .font(.caption)
                     .foregroundColor(.secondary)
-                    .lineLimit(1)
+
+                if let sr = ps.soonestResetText {
+                    Text("· 最快恢复：\(sr)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                if let capped = ps.igniteCappedCount, capped > 0 {
+                    Button {
+                        Task { await appState.resetIgniteBackoff(name: nil) }
+                    } label: {
+                        Label("重置退避（\(capped)）", systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                    .controlSize(.small)
+                    .disabled(!appState.canMutate)
+                }
+
+                if state?.config.igniteEnabled == true, let dueCount = ps.igniteDueCount, dueCount > 0 {
+                    Button {
+                        Task { await appState.igniteDueAll() }
+                    } label: {
+                        Label("点火到期号（\(dueCount)）", systemImage: "flame.fill")
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                    .controlSize(.small)
+                    .disabled(!appState.canMutate)
+                }
+
+                if ps.bestCandidateImprovesCurrent == true, let best = ps.bestCandidate {
+                    Button {
+                        Task { await appState.switchBest() }
+                    } label: {
+                        Label("一键切到最优号（\(best)）", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(!appState.canMutate)
+                } else if let cur = currentAccount, cur.isConfirmedCurrent,
+                          let pct = cur.primaryPercent, pct > (state?.config.thresholdPercent ?? 5) {
+                    Label("当前已是最优号", systemImage: "checkmark.seal.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundColor(.green)
+                }
             }
 
-            Spacer()
+            Divider()
 
-            if let capped = ps.igniteCappedCount, capped > 0 {
-                Button {
-                    Task { await appState.resetIgniteBackoff(name: nil) }
-                } label: {
-                    Label("重置退避（\(capped)）", systemImage: "arrow.counterclockwise")
+            HStack(spacing: 14) {
+                HStack(spacing: 5) {
+                    Image(systemName: "clock")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                    if let last = appState.lastRefreshAt {
+                        Text("同步 \(StatusPalette.shortTime(last))")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundColor(.secondary)
+                    } else {
+                        Text("正在同步…")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
                 }
-                .buttonStyle(.bordered)
-                .tint(.orange)
-                .controlSize(.small)
-                .disabled(!appState.canMutate)
-            }
+                .help(refreshPolicyTooltip)
 
-            if state?.config.igniteEnabled == true, let dueCount = ps.igniteDueCount, dueCount > 0 {
-                Button {
-                    Task { await appState.igniteDueAll() }
-                } label: {
-                    Label("点火到期号（\(dueCount)）", systemImage: "flame.fill")
-                }
-                .buttonStyle(.bordered)
-                .tint(.orange)
-                .controlSize(.small)
-                .disabled(!appState.canMutate)
-            }
+                Spacer()
 
-            if ps.bestCandidateImprovesCurrent == true, let best = ps.bestCandidate {
-                Button {
-                    Task { await appState.switchBest() }
-                } label: {
-                    Label("一键切到最优号（\(best)）", systemImage: "sparkles")
+                HStack(spacing: 5) {
+                    Label("自动切号", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption2.weight(.medium))
+                        .foregroundColor(.secondary)
+                    Toggle("", isOn: Binding(
+                        get: { state?.config.autoSwitchEnabled ?? true },
+                        set: { _ in Task { await appState.toggleAutoSwitchEnabled() } }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .labelsHidden()
+                    .disabled(!appState.canMutate)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .disabled(!appState.canMutate)
-            } else if let cur = currentAccount, cur.isConfirmedCurrent,
-                      let pct = cur.primaryPercent, pct > (state?.config.thresholdPercent ?? 5) {
-                Label("当前已是最优号", systemImage: "checkmark.seal.fill")
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(.green)
+
+                HStack(spacing: 5) {
+                    Label("自动点火", systemImage: "flame")
+                        .font(.caption2.weight(.medium))
+                        .foregroundColor(.secondary)
+                    Toggle("", isOn: Binding(
+                        get: { state?.config.igniteEnabled ?? false },
+                        set: { _ in Task { await appState.toggleIgniteEnabled() } }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .labelsHidden()
+                    .disabled(!appState.canMutate)
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -581,46 +618,16 @@ struct AccountsView: View {
                         accountActionsMenu(acct)
                     }
 
-                    HStack(spacing: 10) {
-                        if state?.config.igniteEnabled == true && !acct.isSingleWindow && acct.igniteDueNow {
-                            Button {
-                                Task { await appState.igniteAccount(acct.name) }
-                            } label: {
-                                Label("点火", systemImage: "flame.fill")
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(.orange)
-                            .controlSize(.small)
-                            .disabled(!appState.canMutate)
+                    if state?.config.igniteEnabled == true && !acct.isSingleWindow && acct.igniteDueNow {
+                        Button {
+                            Task { await appState.igniteAccount(acct.name) }
+                        } label: {
+                            Label("点火", systemImage: "flame.fill")
                         }
-
-                        HStack(spacing: 6) {
-                            Label("自动切号", systemImage: "arrow.triangle.2.circlepath")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Toggle("", isOn: Binding(
-                                get: { state?.config.autoSwitchEnabled ?? true },
-                                set: { _ in Task { await appState.toggleAutoSwitchEnabled() } }
-                            ))
-                            .toggleStyle(.switch)
-                            .controlSize(.mini)
-                            .labelsHidden()
-                            .disabled(!appState.canMutate)
-                        }
-
-                        HStack(spacing: 6) {
-                            Label("自动点火", systemImage: "flame")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Toggle("", isOn: Binding(
-                                get: { state?.config.igniteEnabled ?? false },
-                                set: { _ in Task { await appState.toggleIgniteEnabled() } }
-                            ))
-                            .toggleStyle(.switch)
-                            .controlSize(.mini)
-                            .labelsHidden()
-                            .disabled(!appState.canMutate)
-                        }
+                        .buttonStyle(.bordered)
+                        .tint(.orange)
+                        .controlSize(.small)
+                        .disabled(!appState.canMutate)
                     }
                 }
             }
@@ -861,8 +868,18 @@ struct AccountsView: View {
                             .foregroundColor(StatusPalette.swiftUIColor(for: acct.weeklyColor))
                             .frame(width: 78, alignment: .trailing)
                     }
+                } else {
+                    HStack {
+                        Text("单窗口套餐")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                        Spacer()
+                    }
+                    .frame(height: 16)
                 }
             }
+
+            Spacer(minLength: 4)
 
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -908,6 +925,7 @@ struct AccountsView: View {
             .padding(.vertical, 14)
             .padding(.leading, 15)
             .padding(.trailing, 14)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .onTapGesture(count: 2) {
             if appState.canMutate {

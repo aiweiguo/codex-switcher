@@ -391,6 +391,28 @@ struct MenuBarPopoverView: View {
 
             Spacer()
 
+            if let rel = appState.updater.availableRelease {
+                Button("有更新") {
+                    closePopover()
+                    appState.openUpdatesPage(autoCheck: false)
+                }
+                .font(.system(size: 10, weight: .semibold))
+                .buttonStyle(.borderedProminent)
+                .controlSize(.mini)
+                .help("发现新版本 \(rel.tagName)，点击前往更新")
+            } else {
+                Button("v\(appState.updater.currentVersion)") {
+                    closePopover()
+                    appState.openUpdatesPage(autoCheck: true)
+                }
+                .font(.caption2.monospacedDigit())
+                .buttonStyle(.plain)
+                .foregroundColor(.secondary)
+                .help("点击检查更新")
+            }
+
+            Spacer()
+
             Button("打开面板") {
                 closePopover()
                 appState.openDashboard()

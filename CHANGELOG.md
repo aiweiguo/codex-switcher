@@ -4,6 +4,22 @@ All notable changes to **Codex Switcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.2] - 2026-12-27
+
+### Fixed
+- **Sidebar footer truncation**: shortened the sidebar footer label from `Codex Switcher vX.Y.Z` to `vX.Y.Z` so the version number is never truncated next to the `检查更新` button.
+- **Confusing up-to-date label**: avoid showing an older cached remote version (e.g., `v1.7.0`) when the local build is already newer.
+- **Equal-height backup card grid**: aligned single-window Free cards with dual-window Plus cards so bottom `切换` buttons stay horizontally aligned.
+
+### Changed
+- **Settings layout & hierarchy**:
+  - Removed the persistent top save bar in favor of a single centered tab bar and a floating bottom save bar that appears only when there are unsaved changes.
+  - Moved `切号后动作` (restart/resume) from `更新与备份` into `切号与刷新` so the 4th tab focuses purely on updates and backups.
+  - Collapsed `高级：自定义点火命令` and `高级：自定义续跑命令` by default (auto-expands when configured) and moved the compliance disclaimer to a compact footer note.
+- **Toolbar visual hierarchy**: highlighted `+ 登记账号` as the primary blue CTA only on the `概览与账号` view to avoid competing blue buttons in Settings.
+- **Accounts layout**: merged the redundant sync meta line and global `自动切号` / `自动点火` switches into a compact second row inside the pool summary banner, keeping the Hero card focused solely on the active account.
+- **Logs, Analytics, Diagnostics & Popover polish**: collapsed LaunchAgent technical paths and uninstall commands into disclosure groups, renamed Finder buttons to `打开数据目录` / `打开 Codex 目录`, linked the weekly comparison bar chart to the account filter, and added a clickable version / `有更新` badge in the menu bar popover footer.
+
 ## [1.7.1] - 2026-12-27
 
 ### Fixed

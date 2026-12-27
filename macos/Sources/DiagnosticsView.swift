@@ -2,8 +2,13 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+private final class DiagnosticsViewModel: ObservableObject {
+    @Published var showUninstallGuide = false
+}
+
 struct DiagnosticsView: View {
     @ObservedObject var appState: AppState
+    @StateObject private var vm = DiagnosticsViewModel()
 
     var body: some View {
         ScrollView {
@@ -132,12 +137,12 @@ struct DiagnosticsView: View {
                 Button {
                     appState.openInFinder(path: paths.homeDir)
                 } label: {
-                    Label("打开 ~/.codex-switcher", systemImage: "folder")
+                    Label("打开数据目录", systemImage: "folder")
                 }
                 Button {
                     appState.openInFinder(path: paths.codexHome)
                 } label: {
-                    Label("打开 ~/.codex", systemImage: "folder")
+                    Label("打开 Codex 目录", systemImage: "folder")
                 }
                 Spacer()
                 Button {
@@ -159,7 +164,7 @@ struct DiagnosticsView: View {
 
     private var uninstallGuideCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("安全边界与彻底卸载")
+            Text("安全边界")
                 .font(.headline)
             Text("• 凭证快照加密保存在系统钥匙串（服务名：com.aiweko.codex-switcher），不通过命令行参数传递。")
                 .font(.caption)
@@ -167,10 +172,31 @@ struct DiagnosticsView: View {
             Text("• 切换账号时采用原子替换写入；仅强制断电或异常中断可能残留临时文件。")
                 .font(.caption)
                 .foregroundColor(.secondary)
-            Text("• 彻底卸载：先在「后台巡检与日志」停用巡检，再删除应用与 `~/.codex-switcher` 目录；钥匙串可用 `security delete-generic-password -a <账号名> -s com.aiweko.codex-switcher` 清理。")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .textSelection(.enabled)
+
+            DisclosureGroup("彻底卸载说明", isExpanded: $vm.showUninstallGuide) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("1. 先在「后台巡检与日志」停用并卸载后台巡检。")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Text("2. 删除应用与数据目录：/Applications/Codex Switcher.app、~/.codex-switcher")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .textSelection(.enabled)
+                    Text("3. 如需同时清理系统钥匙串记录，可在终端执行：")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Text("security delete-generic-password -a <账号名> -s com.aiweko.codex-switcher")
+                        .font(.caption2.monospaced())
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(NSColor.textBackgroundColor))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .textSelection(.enabled)
+                }
+                .padding(.top, 4)
+            }
+            .font(.caption.weight(.medium))
+            .foregroundColor(.secondary)
         }
         .padding(16)
         .background(Color(NSColor.controlBackgroundColor))

@@ -16,6 +16,7 @@ private final class LogsAndWatchViewModel: ObservableObject {
     @Published var searchText: String = ""
     @Published var levelFilter: LogLevelFilter = .all
     @Published var showClearConfirm = false
+    @Published var showTechnicalPaths = false
 }
 
 struct LogsAndWatchView: View {
@@ -92,16 +93,23 @@ struct LogsAndWatchView: View {
                             )
                         }
                     }
-                    Text("Plist：\(launchd?.plistPath ?? "~/Library/LaunchAgents/com.aiweko.codex-switcher.plist")")
-                        .font(.caption2.monospaced())
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                    if let scriptPath = launchd?.scriptPath {
-                        Text("目标脚本：\(scriptPath)")
-                            .font(.caption2.monospaced())
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
+                    DisclosureGroup("查看技术路径", isExpanded: $vm.showTechnicalPaths) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Plist：\(launchd?.plistPath ?? "~/Library/LaunchAgents/com.aiweko.codex-switcher.plist")")
+                                .font(.caption2.monospaced())
+                                .foregroundColor(.secondary)
+                                .textSelection(.enabled)
+                            if let scriptPath = launchd?.scriptPath {
+                                Text("目标脚本：\(scriptPath)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                        .padding(.top, 2)
                     }
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
                 }
                 Spacer()
             }

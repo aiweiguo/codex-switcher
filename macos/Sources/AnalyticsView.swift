@@ -115,7 +115,7 @@ struct AnalyticsView: View {
             kpiCard(
                 title: "24 小时切换",
                 value: "\(stats?.switches24h ?? 0)",
-                subtitle: "7天共 \(stats?.switches7d ?? 0) 次",
+                subtitle: "7 天共 \(stats?.switches7d ?? 0) 次",
                 color: .blue
             )
             kpiCard(
@@ -164,8 +164,9 @@ struct AnalyticsView: View {
     }
 
     private var weeklyComparisonCard: some View {
-        let multiAccounts = (appState.uiState?.accounts ?? []).filter {
-            !$0.isSingleWindow && $0.effectiveWeekly != nil
+        let multiAccounts = (appState.uiState?.accounts ?? []).filter { acct in
+            let matchesFilter = (vm.selectedAccountFilter == "__ALL__") || (acct.name == vm.selectedAccountFilter)
+            return matchesFilter && !acct.isSingleWindow && acct.effectiveWeekly != nil
         }
         return Group {
             if !multiAccounts.isEmpty {
@@ -174,7 +175,7 @@ struct AnalyticsView: View {
                         Text("各账号周额度对比")
                             .font(.headline)
                         Spacer()
-                        Text("仅展示已知周剩余的多窗口账号")
+                        Text(vm.selectedAccountFilter == "__ALL__" ? "仅展示多窗口账号" : "已按筛选过滤")
                             .font(.caption2)
                             .foregroundColor(.secondary)
                     }
@@ -325,7 +326,7 @@ struct AnalyticsView: View {
                 Text("当前时间范围内尚无切换或点火事件。")
                     .font(.caption)
                     .foregroundColor(.secondary)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 2)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(events.prefix(30).enumerated()), id: \.element.id) { idx, ev in

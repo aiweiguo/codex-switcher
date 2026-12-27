@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 private final class SettingsViewModel: ObservableObject {
     @Published var draft = SwitcherConfig()
     @Published var loadedOnce = false
+    @Published var showCustomIgniteCommand = false
+    @Published var showCustomResumeCommand = false
 }
 
 struct SettingsView: View {
@@ -19,30 +21,38 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerBar
-            Divider()
-            tabBar
-            Divider()
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
-                Form {
-                    switch appState.selectedSettingsTab {
-                    case .appearance:
-                        appearanceSection
-                    case .switching:
-                        switchingSection
-                    case .ignite:
-                        igniteSection
-                    case .resumeAndBackup:
-                        resumeAndBackupSection
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                tabBar
+                Divider()
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    Form {
+                        switch appState.selectedSettingsTab {
+                        case .appearance:
+                            appearanceSection
+                        case .switching:
+                            switchingSection
+                        case .ignite:
+                            igniteSection
+                        case .resumeAndBackup:
+                            resumeAndBackupSection
+                        }
                     }
+                    .formStyle(.grouped)
+                    .frame(maxWidth: 740)
+                    .contentMargins(.bottom, isDirty ? 72 : 12, for: .scrollContent)
+                    Spacer(minLength: 0)
                 }
-                .formStyle(.grouped)
-                .frame(maxWidth: 740)
-                Spacer(minLength: 0)
+            }
+
+            if isDirty {
+                unsavedBar
+                    .padding(.bottom, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.easeInOut(duration: 0.18), value: isDirty)
         .onAppear { syncFromState() }
         .onChange(of: appState.uiState?.config) { _, _ in
             if !isDirty { syncFromState() }
@@ -51,6 +61,7 @@ struct SettingsView: View {
 
     private var tabBar: some View {
         HStack {
+            Spacer(minLength: 0)
             Picker("设置分组", selection: $appState.selectedSettingsTab) {
                 ForEach(SettingsTab.allCases) { tab in
                     Text(tab.title).tag(tab)
@@ -58,12 +69,48 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 480)
-            Spacer()
+            .frame(maxWidth: 460)
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 22)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
         .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+    }
+
+    private var unsavedBar: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "pencil.circle.fill")
+                .foregroundColor(.orange)
+            Text("有未保存的设置修改")
+                .font(.callout.weight(.medium))
+            Spacer(minLength: 16)
+            Button("重置") {
+                syncFromState()
+            }
+            .controlSize(.small)
+            .disabled(appState.isBusy)
+
+            Button("保存设置") {
+                Task {
+                    if await appState.saveConfig(vm.draft) {
+                        syncFromState()
+                    }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .disabled(!appState.canMutate)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 520)
+        .background(.regularMaterial)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.orange.opacity(0.35), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
     }
 
     @ViewBuilder
@@ -112,19 +159,6 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var switchingSection: some View {
-        Section {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "exclamationmark.shield.fill")
-                    .foregroundColor(.orange)
-                    .font(.title3)
-                Text("风险提示：自动轮换、点火与在线查额涉及非公开接口，可能触发限流或风控，开启即自行承担风险。")
-                    .font(.caption)
-                    .foregroundColor(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, 4)
-        }
-
         Section("自动切换策略") {
             Toggle(isOn: $vm.draft.autoSwitchEnabled) {
                 settingLabel("启用自动切号", sub: "关闭后仅刷新额度与提醒，不自动切换。")
@@ -219,6 +253,35 @@ struct SettingsView: View {
             .disabled(!vm.draft.notifyOnEvents)
         }
         .disabled(!appState.canMutate)
+
+        Section("切号后动作") {
+            Toggle("切号后自动重启 Codex", isOn: $vm.draft.restartApp)
+            TextField("Codex 应用名称", text: $vm.draft.codexAppName)
+            Toggle("切号后自动续跑", isOn: $vm.draft.autoResume)
+            TextField("续跑提示词", text: $vm.draft.resumeMessage)
+                .disabled(!vm.draft.autoResume)
+
+            DisclosureGroup("高级：自定义续跑命令", isExpanded: $vm.showCustomResumeCommand) {
+                CommandListEditor(
+                    title: "",
+                    hint: "留空时仅重启应用并发送系统提醒。",
+                    items: $vm.draft.resumeCommand
+                )
+            }
+        }
+        .disabled(!appState.canMutate)
+
+        Section {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.shield")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Text("风险提示：自动轮换、点火与在线查额涉及非公开接口，可能触发限流或风控，开启即自行承担风险。")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     @ViewBuilder
@@ -317,12 +380,14 @@ struct SettingsView: View {
             }
         }
 
-        Section("自定义点火命令") {
-            CommandListEditor(
-                title: "自定义点火命令",
-                hint: "留空则使用内置请求；按程序与参数逐项填写。",
-                items: $vm.draft.igniteCommand
-            )
+        Section {
+            DisclosureGroup("高级：自定义点火命令", isExpanded: $vm.showCustomIgniteCommand) {
+                CommandListEditor(
+                    title: "",
+                    hint: "留空则使用内置请求；按程序与参数逐项填写。",
+                    items: $vm.draft.igniteCommand
+                )
+            }
         }
         .disabled(!appState.canMutate)
     }
@@ -384,20 +449,6 @@ struct SettingsView: View {
             }
         }
 
-        Section("自动切换后续跑") {
-            Toggle("切号后自动重启 Codex", isOn: $vm.draft.restartApp)
-            TextField("Codex 应用名称", text: $vm.draft.codexAppName)
-            Toggle("切号后自动续跑", isOn: $vm.draft.autoResume)
-            TextField("续跑提示词", text: $vm.draft.resumeMessage)
-
-            CommandListEditor(
-                title: "自定义续跑命令",
-                hint: "留空时仅重启应用并发送系统提醒。",
-                items: $vm.draft.resumeCommand
-            )
-        }
-        .disabled(!appState.canMutate)
-
         Section("配置备份与恢复") {
             Text("包含策略设置及账号套餐、分组、备注和置顶信息，不含任何登录凭证。")
                 .font(.caption)
@@ -434,34 +485,6 @@ struct SettingsView: View {
         .padding(.vertical, 2)
     }
 
-    private var headerBar: some View {
-        HStack {
-            Text("修改后点击右侧「保存设置」生效。")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            Spacer()
-            if isDirty {
-                StatusBadge(text: "有未保存修改", color: .orange, icon: "pencil.circle.fill")
-            }
-            Button("重置") {
-                syncFromState()
-            }
-            .disabled(!isDirty || appState.isBusy)
-
-            Button("保存设置") {
-                Task {
-                    if await appState.saveConfig(vm.draft) {
-                        syncFromState()
-                    }
-                }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!isDirty || !appState.canMutate)
-        }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 10)
-    }
-
     private var updateStatusSummary: String {
         switch appState.updater.status {
         case .idle:
@@ -469,7 +492,10 @@ struct SettingsView: View {
         case .checking:
             return "正在检查最新版本…"
         case .upToDate(let latest):
-            return "已是最新版本（v\(latest)）"
+            if latest == appState.updater.currentVersion {
+                return "已是最新版本（v\(latest)）"
+            }
+            return "已是最新版本"
         case .available(let info):
             return "发现新版本 v\(info.version)，可一键覆盖更新。"
         case .downloading(let msg):
@@ -504,6 +530,8 @@ struct SettingsView: View {
     private func syncFromState() {
         guard let cfg = appState.uiState?.config else { return }
         vm.draft = cfg
+        if !cfg.igniteCommand.isEmpty { vm.showCustomIgniteCommand = true }
+        if !cfg.resumeCommand.isEmpty { vm.showCustomResumeCommand = true }
         vm.loadedOnce = true
     }
 
@@ -557,12 +585,16 @@ struct CommandListEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.callout.weight(.medium))
-            Text(hint)
-                .font(.caption2)
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !title.isEmpty {
+                Text(title)
+                    .font(.callout.weight(.medium))
+            }
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if items.isEmpty {
                 Text("（未配置）")
