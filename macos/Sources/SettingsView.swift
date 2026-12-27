@@ -15,7 +15,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .appearance: return "外观与热键"
         case .switching: return "切号与刷新"
         case .ignite: return "自动点火"
-        case .resumeAndBackup: return "续跑与备份"
+        case .resumeAndBackup: return "更新与备份"
         }
     }
 }
@@ -348,6 +348,61 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var resumeAndBackupSection: some View {
+        Section("应用更新（GitHub Releases）") {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("当前版本：v\(appState.updater.currentVersion)")
+                        .font(.callout.weight(.medium))
+                    Text(updateStatusSummary)
+                        .font(.caption2)
+                        .foregroundColor(updateStatusColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button {
+                    Task { await appState.updater.checkForUpdates(silent: false) }
+                } label: {
+                    if case .checking = appState.updater.status {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("检查更新")
+                    }
+                }
+                .disabled(appState.updater.isBusy)
+            }
+
+            Toggle("启动时自动检查 GitHub Releases 新版本", isOn: $appState.autoCheckUpdates)
+
+            if let rel = appState.updater.availableRelease {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("发现新版本：\(rel.tagName)")
+                        .font(.callout.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                    if !rel.notes.isEmpty {
+                        Text(rel.notes)
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                            .lineLimit(6)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 10) {
+                        Button {
+                            Task { await appState.updater.downloadAndInstall(rel) }
+                        } label: {
+                            Label("下载并覆盖更新", systemImage: "arrow.down.circle.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(appState.updater.isBusy)
+
+                        Button("在 GitHub 查看") {
+                            NSWorkspace.shared.open(rel.htmlURL)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+
         Section("自动切换后续跑") {
             Toggle("自动切换后重启 Codex 桌面版（restart_app）", isOn: $vm.draft.restartApp)
             TextField("Codex 桌面版应用名（codex_app_name）", text: $vm.draft.codexAppName)
@@ -424,6 +479,34 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 10)
+    }
+
+    private var updateStatusSummary: String {
+        switch appState.updater.status {
+        case .idle:
+            return "通过 SHA-256 与代码签名校验后自动覆盖安装并重启。"
+        case .checking:
+            return "正在检查 GitHub Releases 最新版本…"
+        case .upToDate(let latest):
+            return "已是最新版本（最新：v\(latest)）"
+        case .available(let info):
+            return "发现可用新版本 v\(info.version)，可一键校验并覆盖更新。"
+        case .downloading(let msg):
+            return msg
+        case .installing:
+            return "校验通过，正在退出旧版并覆盖安装重启…"
+        case .failed(let err):
+            return err
+        }
+    }
+
+    private var updateStatusColor: Color {
+        switch appState.updater.status {
+        case .failed: return .red
+        case .available: return .accentColor
+        case .upToDate: return .green
+        default: return .secondary
+        }
     }
 
     private func rotationStrategyHint(_ strategy: String) -> String {

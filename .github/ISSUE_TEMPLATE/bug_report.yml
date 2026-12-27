@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Codex Switcher
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！**请勿粘贴任何真实 token、`auth.json` 原文或未脱敏的 Keychain 内容。**
+  - type: input
+    id: app_version
+    attributes:
+      label: Codex Switcher 版本
+      placeholder: 例如 v1.7.0
+    validations:
+      required: true
+  - type: input
+    id: macos_version
+    attributes:
+      label: macOS 版本与芯片
+      placeholder: 例如 macOS 15.x / Apple Silicon
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 清晰描述发生了什么，以及预期行为是什么。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 ...
+        2. 点击 ...
+        3. 出现错误 ...
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 脱敏诊断信息 / 错误码（可选）
+      description: 可贴入「安全与诊断 → 导出脱敏诊断报告」的相关字段或 `last_error.json` 内容（确认无敏感信息）。
+      render: json

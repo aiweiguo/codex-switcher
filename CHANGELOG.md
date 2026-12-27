@@ -1,0 +1,94 @@
+# Changelog
+
+All notable changes to **Codex Switcher** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.7.0] - 2026-12-27
+
+### Added
+- **In-app GitHub Releases updater** (`UpdateManager.swift`): automatic silent update checks on launch (configurable), manual check from menu bar or Settings, strict GitHub HTTPS host allowlist, `SHA256SUMS.txt` digest verification, `codesign --verify --deep --strict` verification, atomic swap with `.prev` rollback, and relaunch.
+- **Standard open-source repository suite**: `README_EN.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, Issue/PR templates, and automated `.github/workflows/release.yml` publishing workflow on `v*` tags.
+- Sidebar badge button when a newer GitHub Release is available and a `检查更新…` menu item in the macOS App menu.
+
+### Changed
+- Renamed the 4th Settings tab from `续跑与备份` to `更新与备份` and added the `应用更新（GitHub Releases）` section.
+
+## [1.6.0] - 2026-12-27
+
+### Added
+- **Initial public open-source release** on GitHub (`MIT License`), CI workflow (`.github/workflows/ci.yml`), and one-command `scripts/release_install.sh`.
+- **Appearance theme switcher**: Follow System / Light / Dark (`NSApp.appearance`).
+- **4-tab Settings layout**: `外观与热键`, `切号与刷新`, `自动点火`, `续跑与备份`.
+- **Pinned accounts (`--pinned on/off`) & smart ordering**: current → pinned → rotatable paid multi-window → manual-only / Free accounts.
+- **Pool health strip & card hover polish**: compact per-account health blocks in the pool banner, 3pt status accent bar, hover border highlight, pencil edit shortcut, and double-click editing.
+- **Sanitized profile backup (`export-profile` / `import-profile --json-stdin`)**: exports/imports config and existing account labels with zero credentials and zero `account_id`.
+- **Granular notification toggles**: `notify_on_switch`, `notify_on_exhausted`, and `notify_on_recovery`.
+- Mini `↻` button in the menu bar popover to trigger instant `refresh-current`, plus pool health summary inside the menu bar tooltip.
+
+### Fixed
+- Fixed clipped multi-line toggle descriptions in grouped light-mode Settings forms.
+- Fixed truncated reset timestamps in the 344px menu bar popover via `compactResetText`.
+- Decluttered the Hero card by showing the primary manual Ignite button only when due.
+
+## [1.5.0] - 2026-12-27
+
+### Added
+- **Dual-frequency quota refresh**:
+  - High-frequency `refresh-current` command (default every 60s, no Keychain read, uses official `codex app-server`), triggering immediate auto-switch if below threshold.
+  - Low-frequency `online_quota` cooldown (`online_quota_interval_seconds`, default 300s) with `watch --force-online` bypass and automatic override for pending-refresh / past-reset accounts.
+
+## [1.4.2] - 2026-12-27
+
+### Fixed
+- Stopped recording transient `LockBusyError` skips into `last_error.json` and auto-cleared stale `lock_busy` warnings after a successful `watch`.
+- Displayed `已点火，待刷新新窗口` instead of old past-reset text after a successful ignite.
+
+## [1.4.1] - 2026-12-27
+
+### Fixed
+- Fixed SSE parsing in `ignite_request()` so normal `response.created` events containing `"error": null` are no longer falsely rejected as `ignite_failed_event`.
+- Prepended `/opt/homebrew/bin` to `PATH` and aligned JSON-RPC handshake (`rateLimitsByLimitId["codex"]`) in `fetch_cli_quota()` for LaunchAgent environments.
+- Exposed `ignite_capped` and `ignite_capped_count` in `ui-state` with one-click `重置退避` recovery buttons even after cooldown expires.
+
+## [1.4.0] - 2026-12-27
+
+### Added
+- Official `codex app-server` quota source (`cli_quota`, enabled by default).
+- Menu bar silent launch & hide-Dock-when-closed preferences.
+- Context menu quick-switch submenu, restart Codex shortcut, and smart `⌥⇧S` guard.
+- Configurable rotation strategies: `balanced`, `weekly_first`, and `soonest_reset`.
+- HTTP 401/403 expired-credential flagging (`auth_invalid`) and automatic recovery clearing.
+- `watch.log` automatic trimming & `logs --clear` button; weekly quota comparison bar chart & CSV export in Analytics.
+- Multi-account staggered ignite offsets (`ignite_stagger_minutes`) and schedule preview.
+
+## [1.3.0] - 2026-12-27
+
+### Added
+- Local Codex model discovery from `~/.codex/models_cache.json` (`available_models` picker in Settings).
+- `reset-ignite` command and automatic backoff clearing when changing `ignite_model` / `ignite_command`.
+- Smart `best_candidate_improves_current` check, ascending tie-breaker in `pick_best()`, backup account filtering, and post-switch Codex desktop restart banner.
+
+### Fixed
+- Fixed status dot color for single-window Free accounts and hid irrelevant Ignite buttons on them.
+- Replaced hardcoded version string in the sidebar footer with dynamic bundle version.
+
+## [1.2.2] - 2026-12-27
+
+### Fixed
+- Normalized `HTTPError` codes to strings (`http_400`) and handled legacy integer `code` values in `read_last_error()` to eliminate false `last_error_corrupt` alerts.
+- Added `--fail-on-error` to `cmd_ignite` so failed ignites report real errors instead of green success toasts.
+- Validated `ignite_model` against whitespace before making network requests.
+
+## [1.2.1] - 2026-12-27
+
+### Added
+- Native macOS `Security.framework` (`SecItem*` via `ctypes`) Keychain backend eliminating the 4096-byte truncation limit of `security -i`.
+- Single-window Free 30-day套餐 detection and `plan_type` auto-fill.
+- `manual_hold_low_account` guard, default-off `allow_free_fallback`, and global `auto_switch_enabled` toggle.
+- Swift Charts Analytics tab, Carbon global hotkeys (`⌥⇧C` / `⌥⇧S`), sanitized diagnostics export, and LaunchAgent manager.
+
+## [1.0.0] - 2026-12-26
+
+### Added
+- Initial native macOS SwiftUI + AppKit desktop dashboard and menu bar app wrapping `codex_switcher.py`.

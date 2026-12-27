@@ -202,6 +202,15 @@ struct DashboardView: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundColor(.secondary)
                 Spacer()
+                if let rel = appState.updater.availableRelease {
+                    Button("v\(rel.version)") {
+                        appState.selectedSection = .settings
+                    }
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.mini)
+                    .help("发现新版本 \(rel.tagName)，点击前往更新")
+                }
             }
             Text("关闭窗口后仍常驻菜单栏")
                 .font(.system(size: 10))

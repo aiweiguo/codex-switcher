@@ -119,6 +119,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    @objc private func checkForUpdatesFromMenu() {
+        showDashboardWindow()
+        MainActor.assumeIsolated {
+            self.appState.selectedSection = .settings
+            Task { await self.appState.updater.checkForUpdates(silent: false) }
+        }
+    }
+
     @objc private func showDashboardWindow() {
         NSApp.setActivationPolicy(.regular)
         if let window = dashboardWindow {
@@ -137,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         mainMenu.addItem(appMenuItem)
         let appMenu = NSMenu()
         appMenu.addItem(NSMenuItem(title: "关于 Codex Switcher", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
+        appMenu.addItem(NSMenuItem(title: "检查更新…", action: #selector(checkForUpdatesFromMenu), keyEquivalent: ""))
         appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "打开管理面板", action: #selector(showDashboardWindow), keyEquivalent: "1"))
         appMenu.addItem(.separator())

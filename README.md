@@ -1,41 +1,80 @@
 # Codex Switcher
 
-> 原生 macOS 菜单栏 + 可视化管理面板的多账号 Codex 切换与额度监控工具（零第三方依赖，凭证仅存本机 macOS Keychain）。
+<p align="center">
+  <strong>原生 macOS 菜单栏 + 可视化管理面板的多账号 Codex 切换与额度监控工具</strong><br>
+  零第三方依赖 · 凭证仅存本机 macOS Keychain · 官方 CLI 双频刷新 · 事务式原子切号 · 一键校验自更新
+</p>
 
-[![CI](https://github.com/aiweiguo/codex-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/aiweiguo/codex-switcher/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://github.com/aiweiguo/codex-switcher/actions/workflows/ci.yml"><img src="https://github.com/aiweiguo/codex-switcher/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/aiweiguo/codex-switcher/releases/latest"><img src="https://img.shields.io/github/v/release/aiweiguo/codex-switcher?color=blue" alt="Latest Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/macOS-14.0%2B%20(Apple%20Silicon)-black.svg" alt="macOS 14.0+">
+</p>
 
-## 核心特性（v1.6.0）
+<p align="center">
+  <strong>简体中文</strong> · <a href="README_EN.md">English</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="SECURITY.md">安全策略</a> · <a href="CONTRIBUTING.md">参与贡献</a>
+</p>
 
-- **纯原生 macOS 桌面应用**：SwiftUI + AppKit + Swift Charts，直接通过系统 `swiftc` 编译为 `.app` 与 `.dmg`（macOS 14.0+，Apple Silicon），零 Electron / npm / SwiftBar 依赖。
-- **原生 Keychain 安全存储**：核心引擎 `codex_switcher.py`（纯 Python 标准库）优先调用 macOS `Security.framework`（`SecItem*` API）读写账号快照，不经命令行参数传递，根治大 JWT 截断问题；后台轮询与面板刷新**绝不读取任何凭证**。
-- **双频额度刷新**：
-  - **高频通道（当前活跃号，默认每 60s）**：通过官方 `codex app-server --listen stdio://` 的 `account/rateLimits/read` 读取 5h/周额度，免 Keychain、零内部 HTTP 接口。
-  - **低频通道（备用号，默认每 5m，可选开关）**：按冷却间隔刷新备用号；刚点火待刷新、过重置时间或手动点「查额度」时立即刷新。
-- **事务式原子切号与崩溃自愈**：`fcntl.flock` 跨进程锁 + `pending.json` 事务锁定 + 写入后逐字节回读核验；异常中断或外部改写登录文件时停写并引导人工恢复。
-- **可视化五大面板**：
-  1. **概览与账号**：账号池健康度色块条、Hero 当前号卡片（未到期自动降噪）、置顶星标与智能排序（置顶 → 可轮换付费号 → 仅手动/Free）、筛选与双击快捷编辑、单窗口 Free 30 天适配、凭证失效（401/403）前置标红、切号后一键重启 Codex 桌面端。
-  2. **趋势与统计**：Swift Charts 折线趋势图、各账号周额度对比柱状图、消耗速率估算、脱敏 **CSV 导出**。
-  3. **自动化与设置（4 分组标签）**：`外观与热键`（跟随系统 / 浅色 / 深色、开机自启、全局快捷键 `⌥⇧C`/`⌥⇧S`、静默驻留菜单栏与关闭隐藏 Dock）、`切号与刷新`（balanced / weekly_first / soonest_reset 三策略、细粒度通知开关）、`自动点火`（本机 API 模型 slug 自动发现、多号错峰点火与排程预览、改模型自动清退避）、`续跑与备份`（脱敏配置一键导出/导入）。
-  4. **后台巡检与日志**：一键安装/更新/卸载 LaunchAgent、`watch.log` 自动轮转与清空、级别筛选与关键词搜索。
-  5. **安全与诊断**：`auth.json` 健康检查、JWT `exp` 有效期检测、`.auth.*.tmp` 残留扫描清理、脱敏诊断报告导出。
-- **可独立于桌面面板使用**：纯 CLI 模式同样完整可用（`add` / `switch` / `switch-best` / `watch` / `refresh-current` / `ignite` / `reset-ignite` / `recover` / `export-profile` / `import-profile`）。
+---
 
-## 合规与安全提示
+## 为什么做 Codex Switcher？
 
-- **多账号轮换、自动切换、窗口重置后点火以及在线额度查询（`online_quota` 调用内部非公开 `wham/usage` 接口）可能违反 OpenAI 服务条款中禁止规避用量限制的规定，存在限流或封禁风险。**
-- `online_quota` 与 `ignite_enabled` 默认均为 **关闭**，开启即代表由使用者自行承担风险。
-- 本项目不收集、不上传任何数据；`~/.codex-switcher/` 下所有台账、配置、历史与日志均不含 token，权限为 `0600`。
+当你有多个 Codex（Plus / Pro / Team / Free）账号轮流使用时，常见痛点包括：手动退出再登录麻烦、看不到备用号剩余额度、大 JWT Token 用旧版 `security -i` 写入 Keychain 被截断、后台巡检与桌面端并发写冲突、或者窗口重置后忘了及时感知。
 
-## 下载与安装
+**Codex Switcher** 用「**纯 Python 标准库安全引擎 + 原生 SwiftUI/AppKit macOS 客户端**」彻底解决这些问题：没有 Electron，没有 npm，没有第三方依赖，没有云端遥测，一切凭据只留在你本机的 macOS Keychain 中。
 
-### 方式一：下载 GitHub Releases 安装包
-1. 前往 [Releases](https://github.com/aiweiguo/codex-switcher/releases) 下载最新 `Codex-Switcher.dmg` 与 `SHA256SUMS.txt`；
+## 架构总览
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│             Codex Switcher.app (SwiftUI + AppKit)           │
+│  ┌──────────────┐ ┌──────────────┐ ┌──────────────────────┐ │
+│  │ 菜单栏弹窗    │ │ 五大管理面板  │ │ GitHub 自更新校验器   │ │
+│  │ & 全局快捷键  │ │ (Swift Charts)│ │ (SHA-256 + codesign) │ │
+│  └──────┬───────┘ └──────┬───────┘ └──────────┬───────────┘ │
+└─────────┼────────────────┼────────────────────┼─────────────┘
+          │ 只读轮询 (零 Keychain) / 受锁写调用    │ HTTPS (GitHub)
+          ▼                                      ▼
+┌────────────────────────────────────┐   ┌────────────────────┐
+│  codex_switcher.py (标准库零依赖)   │   │ GitHub Releases    │
+│  • fcntl.flock 跨进程互斥锁         │   │ DMG + SHA256SUMS   │
+│  • pending.json 崩溃事务保护        │   └────────────────────┘
+│  • 原生 Security.framework (SecItem)│
+│  • ~/.codex-switcher/ (0600 脱敏)  │
+└─────────┬───────────────┬──────────┘
+          ▼               ▼
+   macOS Keychain    codex app-server
+   (凭证快照加密)     (官方 CLI 实时额度)
+```
+
+## 核心特性（v1.7.0）
+
+| 模块 | 核心能力 |
+|---|---|
+| **概览与账号** | 账号池健康度色块条、Hero 当前号卡片（未到期自动降噪）、置顶星标与智能排序（当前 → 置顶 → 可轮换付费号 → 仅手动/Free）、分组/状态筛选、双击快捷编辑、Free 30 天单窗口适配、凭证失效（401/403）前置标红、切号后一键重启 Codex 桌面端 |
+| **趋势与统计** | Swift Charts 主窗口折线趋势图、各账号周额度对比柱状图、消耗速率与可用时长估算、脱敏 **CSV 导出** |
+| **自动化与设置** | 4 分组标签：`外观与热键`（跟随系统/浅色/深色、开机自启、`⌥⇧C`/`⌥⇧S` 全局快捷键、静默驻留菜单栏与关闭隐藏 Dock）、`切号与刷新`（均衡/周优先/快重置三策略、双频间隔、细粒度通知开关）、`自动点火`（本机 API 模型 slug 自动发现、多号错峰与排程预览、改模型自动清退避）、`更新与备份`（**GitHub Releases 检查与一键校验覆盖自更新**、脱敏配置导出/导入） |
+| **后台巡检与日志** | 一键安装/更新/卸载 LaunchAgent 定时巡检、`watch.log` 自动轮转（上限 2500 行 / 1 MB）与一键清空、级别筛选与关键词搜索 |
+| **安全与诊断** | `auth.json` 健康检查、JWT `exp` 有效期检测、`.auth.*.tmp` 残留扫描清理、核心文件校验状态与脱敏诊断报告导出 |
+
+## 双频刷新原理
+
+| 通道 | 默认周期 | 数据源 | 设计目标 |
+|---|---|---|---|
+| **高频（当前活跃号）** | 每 `60s`（可调 0/30s/60s/2m/5m） | 官方 `codex app-server --listen stdio://`（失败回退本地会话） | **零 Keychain 读取、零内部接口请求**；低额触达阈值时立刻触发自动切号；遇 `.lock` 占用静默跳过 |
+| **低频（备用号池）** | 每 `5m`（可调 1m/3m/5m/10m/15m） | `online_quota`（默认关，需手动开启） | 仅在冷却期满、手动点「查额度」或存在待刷新/过重置账号时请求，降低频次 |
+
+## 安装与更新
+
+### 方式一：下载 GitHub Releases（推荐）
+1. 前往 [Releases](https://github.com/aiweiguo/codex-switcher/releases/latest) 下载 `Codex-Switcher.dmg` 与 `SHA256SUMS.txt`；
 2. 双击 DMG，将 `Codex Switcher.app` 拖入 `Applications`；
-3. 由于采用本地 Ad-hoc 签名（无 Apple Developer ID 公证），首次打开若提示无法验证开发者，请在「应用程序」中**右键 → 打开**，或执行：
+3. 由于采用本地 Ad-hoc 签名（无 Apple Developer ID 公证），首次打开若受 Gatekeeper 拦截，请在「应用程序」中**右键 → 打开**，或运行：
    ```bash
    xattr -cr "/Applications/Codex Switcher.app"
    ```
+4. 安装后可在 **「设置 → 更新与备份 → 应用更新」** 或菜单栏 **「Codex Switcher → 检查更新…」** 一键自动检查、SHA-256 + `codesign` 校验、优雅退旧并覆盖安装重启。
 
 ### 方式二：源码一键测试、构建并覆盖安装
 ```bash
@@ -46,49 +85,57 @@ cd codex-switcher
 bash scripts/release_install.sh
 ```
 
-若只需分步操作：
-```bash
-# 运行单元测试（零警告）
-python3 -W error::ResourceWarning -m unittest test_switcher.py test_panel.py test_gui_api.py
-
-# 构建 dist/Codex Switcher.app 与 dist/Codex-Switcher.dmg
-bash scripts/build_app.sh
-
-# 优雅退出旧版并覆盖安装启动
-bash scripts/install_app.sh --open
-```
-
 ## CLI 常用命令
 
 ```bash
-# 在 Codex 客户端登录某账号后登记快照到 Keychain
+# 在 Codex 客户端登录后，将当前凭证快照安全登记至 Keychain
 python3 codex_switcher.py add 主力号 --plan plus
 
-# 查看当前状态与只读 JSON 快照
+# 查看状态 / 输出只读脱敏 JSON（供面板或外部工具集成）
 python3 codex_switcher.py status
 python3 codex_switcher.py ui-state
 
-# 手动切号 / 一键切到最优号
+# 手动切号 / 按策略一键切到最优可用号
 python3 codex_switcher.py switch 备用号
 python3 codex_switcher.py switch-best
 
 # 高频刷新当前活跃号（免 Keychain、走官方 codex app-server）
 python3 codex_switcher.py refresh-current
 
-# 巡检刷新（--force-online 立即刷备用号）
+# 全量巡检（--force-online 立即刷备用号）
 python3 codex_switcher.py watch --force-online
 
-# 脱敏配置导出 / 导入（零凭据）
+# 清除点火退避 / 导出导入脱敏配置备份（零凭据）
+python3 codex_switcher.py reset-ignite
 python3 codex_switcher.py export-profile > profile.json
 python3 codex_switcher.py import-profile --json-stdin < profile.json
 ```
 
-## 彻底卸载
+## 合规与安全说明
 
-1. 在「后台巡检与日志」页停用并卸载 LaunchAgent；
-2. 移除 `/Applications/Codex Switcher.app` 与 `~/.codex-switcher`；
-3. 如需清理 Keychain 快照，执行：`security delete-generic-password -a <账号名> -s com.aiweko.codex-switcher`。
+- **风险提示**：多账号轮换、自动切换、窗口重置后点火以及在线额度查询（`online_quota` 调用非公开 `wham/usage` 接口）**可能违反 OpenAI 服务条款中禁止规避用量限制的规定，存在限流或封禁风险**。`online_quota` 与 `ignite_enabled` 默认均为 **关闭**，开启即由使用者自行承担风险。
+- **零遥测与本地隔离**：本软件不收集或上传任何数据；所有凭证仅存本机 macOS Keychain（service: `com.aiweko.codex-switcher`）；`~/.codex-switcher/` 下所有台账、配置、历史与日志均为 `0600` 脱敏文件。详见 [SECURITY.md](SECURITY.md)。
 
-## License
+## 常见问题（FAQ）
 
-[MIT](LICENSE)
+<details>
+<summary>为什么切号后 Codex 桌面端里还是上一个账号？</summary>
+Codex 桌面端只在启动时加载 `~/.codex/auth.json`。切号后点击顶部提示条的「立即重启 Codex」，或在设置中开启 `restart_app` 即可自动加载新账号。
+</details>
+
+<details>
+<summary>为什么备用号显示「未知/待刷新」？</summary>
+官方 `codex app-server` 只能查询当前登录账号的额度。已过重置时间的备用号遵循「绝不猜测满额」原则显示未知；开启 `online_quota` 或手动切换过去即可刷新为真实数值。
+</details>
+
+<details>
+<summary>彻底卸载怎么操作？</summary>
+1. 在「后台巡检与日志」页停用并卸载 LaunchAgent；<br>
+2. 删除 `/Applications/Codex Switcher.app` 与 `~/.codex-switcher`；<br>
+3. 清理 Keychain：`security delete-generic-password -a <账号名> -s com.aiweko.codex-switcher`。
+</details>
+
+## 参与贡献与许可
+
+欢迎提交 Issue 与 Pull Request，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。  
+本项目采用 [MIT License](LICENSE) 开源。

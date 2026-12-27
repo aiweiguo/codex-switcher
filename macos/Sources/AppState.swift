@@ -58,6 +58,11 @@ final class AppState: ObservableObject {
             UserDefaults.standard.set(launchSilentlyInMenuBar, forKey: Self.silentLaunchKey)
         }
     }
+    @Published var autoCheckUpdates: Bool {
+        didSet {
+            UserDefaults.standard.set(autoCheckUpdates, forKey: Self.autoCheckUpdatesKey)
+        }
+    }
     @Published var historyResponse: HistoryResponse?
     @Published var historyHours: Int = 24
     @Published var isCodexAppRunning: Bool = false
@@ -69,8 +74,11 @@ final class AppState: ObservableObject {
     private static let hotKeysKey = "codex_switcher.global_hotkeys"
     private static let hideDockKey = "codex_switcher.hide_dock_when_closed"
     private static let silentLaunchKey = "codex_switcher.launch_silently"
+    private static let autoCheckUpdatesKey = "codex_switcher.auto_check_updates"
 
     let bridge = CoreBridge()
+    let updater = UpdateManager()
+    private var updaterCancellable: AnyCancellable?
     var onOpenDashboard: (() -> Void)?
     var onStatusUpdate: ((UIStateResponse?) -> Void)?
     var onHotKeysPreferenceChanged: ((Bool) -> Void)?
@@ -135,6 +143,14 @@ final class AppState: ObservableObject {
         }
         self.hideDockWhenClosed = UserDefaults.standard.bool(forKey: Self.hideDockKey)
         self.launchSilentlyInMenuBar = UserDefaults.standard.bool(forKey: Self.silentLaunchKey)
+        if UserDefaults.standard.object(forKey: Self.autoCheckUpdatesKey) == nil {
+            self.autoCheckUpdates = true
+        } else {
+            self.autoCheckUpdates = UserDefaults.standard.bool(forKey: Self.autoCheckUpdatesKey)
+        }
+        updaterCancellable = updater.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }
         syncLaunchAtLoginStatus()
         startMonitoring()
     }
@@ -150,6 +166,12 @@ final class AppState: ObservableObject {
 
     func startMonitoring() {
         Task { await refresh(silent: false) }
+        if autoCheckUpdates {
+            Task {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                await updater.checkForUpdates(silent: true)
+            }
+        }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
             guard let self = self else { return }
