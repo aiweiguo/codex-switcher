@@ -18,27 +18,24 @@
 
 ## Screenshots
 
-> All screenshots are rendered with sanitized demo data and automatically adapt to GitHub's light/dark theme.
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-accounts-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-accounts-light.png">
-    <img alt="Codex Switcher Accounts Dashboard" src="docs/screenshots/dashboard-accounts-light.png" width="90%">
+    <img alt="Codex Switcher Accounts Dashboard" src="docs/screenshots/dashboard-accounts-light.png" width="86%">
   </picture>
 </p>
 
-| Menu Bar Popover | Analytics &amp; Trends |
-| :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/popover-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/popover-light.png"><img alt="Codex Switcher Menu Bar Popover" src="docs/screenshots/popover-light.png" width="320"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-analytics-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-analytics-light.png"><img alt="Codex Switcher Analytics" src="docs/screenshots/dashboard-analytics-light.png" width="100%"></picture> |
+<details>
+  <summary><strong>More screenshots (Menu Bar Popover · Analytics &amp; Trends · Settings)</strong></summary>
+  <br>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-settings-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-settings-light.png">
-    <img alt="Codex Switcher Settings" src="docs/screenshots/dashboard-settings-light.png" width="90%">
-  </picture>
-</p>
+| Menu Bar Popover | Analytics &amp; Trends | Settings |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/popover-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/popover-light.png"><img alt="Codex Switcher Menu Bar Popover" src="docs/screenshots/popover-light.png" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-analytics-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-analytics-light.png"><img alt="Codex Switcher Analytics" src="docs/screenshots/dashboard-analytics-light.png" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-settings-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-settings-light.png"><img alt="Codex Switcher Settings" src="docs/screenshots/dashboard-settings-light.png" width="100%"></picture> |
+
+  <p align="center"><sub>Click any screenshot to view the full 2x image; all captures use sanitized demo data and adapt automatically to GitHub's light/dark theme.</sub></p>
+</details>
 
 ---
 

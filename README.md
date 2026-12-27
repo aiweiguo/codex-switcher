@@ -18,27 +18,24 @@
 
 ## 界面预览
 
-> 所有截图均使用脱敏演示数据渲染，并自动跟随 GitHub 浅色 / 深色主题切换。
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-accounts-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-accounts-light.png">
-    <img alt="Codex Switcher 概览与账号主面板" src="docs/screenshots/dashboard-accounts-light.png" width="90%">
+    <img alt="Codex Switcher 概览与账号主面板" src="docs/screenshots/dashboard-accounts-light.png" width="86%">
   </picture>
 </p>
 
-| 菜单栏快捷弹窗 | 趋势与统计 |
-| :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/popover-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/popover-light.png"><img alt="Codex Switcher 菜单栏快捷弹窗" src="docs/screenshots/popover-light.png" width="320"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-analytics-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-analytics-light.png"><img alt="Codex Switcher 趋势与统计" src="docs/screenshots/dashboard-analytics-light.png" width="100%"></picture> |
+<details>
+  <summary><strong>查看更多界面截图（菜单栏快捷弹窗 · 趋势与统计 · 自动化与设置）</strong></summary>
+  <br>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-settings-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-settings-light.png">
-    <img alt="Codex Switcher 自动化与设置" src="docs/screenshots/dashboard-settings-light.png" width="90%">
-  </picture>
-</p>
+| 菜单栏快捷弹窗 | 趋势与统计 | 自动化与设置 |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/popover-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/popover-light.png"><img alt="Codex Switcher 菜单栏快捷弹窗" src="docs/screenshots/popover-light.png" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-analytics-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-analytics-light.png"><img alt="Codex Switcher 趋势与统计" src="docs/screenshots/dashboard-analytics-light.png" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-settings-dark.png"><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-settings-light.png"><img alt="Codex Switcher 自动化与设置" src="docs/screenshots/dashboard-settings-light.png" width="100%"></picture> |
+
+  <p align="center"><sub>点击任意截图可查看 2x 原图；所有截图均为脱敏演示数据并自动跟随 GitHub 浅色 / 深色主题切换。</sub></p>
+</details>
 
 ---
 
