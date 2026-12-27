@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mock 自测：临时 HOME/模拟凭证/mock Keychain，不碰真实账号/网络/LaunchAgent。"""
-import contextlib, io, json, os, subprocess, sys, tempfile, time, types, unittest, urllib.error
+import contextlib, io, json, os, socket, ssl, subprocess, sys, tempfile, time, types, unittest, urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -999,6 +999,94 @@ class T(unittest.TestCase):
         with mock.patch.object(cs.urllib.request, "urlopen", fake_urlopen(bad)):
             with self.assertRaises(cs.IdentityError):
                 cs.fetch_online_quota(raw)
+
+    def test_safe_message_urlerror_readable_no_leak(self):
+        secret_url = "https://chatgpt.com/secret?token=SECRET123"
+        m_timeout = cs._safe_message("quota", urllib.error.URLError(socket.timeout(secret_url)))
+        self.assertEqual(m_timeout, "quota 失败（网络超时）")
+        m_ssl = cs._safe_message("quota", urllib.error.URLError(ssl.SSLEOFError(secret_url)))
+        self.assertIn("TLS/SSL", m_ssl)
+        self.assertIn("SSLEOFError", m_ssl)
+        self.assertNotIn("errno=None", m_ssl)
+        self.assertNotIn("SECRET123", m_ssl)
+        m_reset = cs._safe_message("quota", urllib.error.URLError(ConnectionResetError(54, "reset")))
+        self.assertEqual(m_reset, "quota 失败（网络异常 errno=54）")
+        err_http = urllib.error.HTTPError(secret_url, 502, "Bad Gateway", {}, io.BytesIO(b""))
+        try:
+            m_http = cs._safe_message("quota", err_http)
+        finally:
+            err_http.close()
+        self.assertEqual(m_http, "quota 失败（HTTP 502）")
+        self.assertNotIn("SECRET123", m_http)
+
+    def test_fetch_online_quota_retries_transient_only(self):
+        raw = auth_bytes("B", "id-b")
+        good = {"rate_limit": {"primary_window":
+                {"used_percent": 15, "limit_window_seconds": 18000,
+                 "reset_at": self.now + 3600}}}
+        calls = {"n": 0}
+        def flaky(req, timeout=15):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise urllib.error.URLError(socket.timeout("timed out"))
+            class Resp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self): return json.dumps(good).encode()
+            return Resp()
+        with mock.patch.object(cs.urllib.request, "urlopen", side_effect=flaky):
+            q = cs.fetch_online_quota(raw, retries=1, retry_delay=0)
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(q["five"]["remaining_percent"], 85.0)
+
+        calls["n"] = 0
+        def http_401(req, timeout=15):
+            calls["n"] += 1
+            raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO(b""))
+        with mock.patch.object(cs.urllib.request, "urlopen", side_effect=http_401):
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                cs.fetch_online_quota(raw, retries=1, retry_delay=0)
+            ctx.exception.close()
+        self.assertEqual(calls["n"], 1)
+
+    def test_watch_auto_clears_quota_last_error_only_on_clean_success(self):
+        kc, st = self.kc_ab()
+        cs.save_state(st)
+        cs._atomic_write_json(cs._config_path(), {
+            **cs.DEFAULTS,
+            "online_quota": True,
+            "cli_quota": False,
+            "auto_switch_enabled": False,
+        })
+        cs.write_last_error("quota", urllib.error.URLError(socket.timeout("timed out")))
+        self.assertIsNotNone(cs.read_last_error())
+
+        def fake_partial(raw_n):
+            _, acct = cs.auth_tokens(raw_n)
+            if acct == "id-b":
+                raise urllib.error.URLError(socket.timeout("still failing"))
+            return {"five": {"remaining_percent": 90.0, "window_minutes": 300,
+                             "resets_at": self.now + 3600},
+                    "week": None, "observed_at": self.now,
+                    "account_id": acct, "source": "online"}
+
+        args = types.SimpleNamespace(force_online=True)
+        with mock.patch.object(cs, "fetch_online_quota", side_effect=fake_partial), \
+             mock.patch.object(cs, "latest_session_quota", return_value=None):
+            cs.cmd_watch(kc, st, args)
+        self.assertIsNotNone(cs.read_last_error())
+
+        def fake_all_ok(raw_n):
+            _, acct = cs.auth_tokens(raw_n)
+            return {"five": {"remaining_percent": 90.0, "window_minutes": 300,
+                             "resets_at": self.now + 3600},
+                    "week": None, "observed_at": self.now,
+                    "account_id": acct, "source": "online"}
+
+        with mock.patch.object(cs, "fetch_online_quota", side_effect=fake_all_ok), \
+             mock.patch.object(cs, "latest_session_quota", return_value=None):
+            cs.cmd_watch(kc, st, args)
+        self.assertIsNone(cs.read_last_error())
 
     # ---------- 状态显示 ----------
     def test_list_status_unconfirmed_and_unknown(self):

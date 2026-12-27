@@ -27,7 +27,7 @@
 服务条款（禁止规避用量限制），有账号被限制或封禁的风险。点火默认
 关闭；开启即代表使用者自行承担该风险。
 """
-import argparse, base64, copy, ctypes, fcntl, hashlib, json, math, os, plistlib, queue, re, shutil, subprocess
+import argparse, base64, copy, ctypes, fcntl, hashlib, json, math, os, plistlib, queue, re, shutil, socket, ssl, subprocess
 import sys, tempfile, threading, time, urllib.error, urllib.request, uuid
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
@@ -95,6 +95,19 @@ def _safe_message(stage, e):
             return ("ignite 失败（HTTP 400）：请检查 ignite_model 是否为有效 "
                     "API 模型 slug（如 gpt-6.3-astra，不能含空格）")
         return f"{stage} 失败（HTTP {e.code}）"
+    if isinstance(e, urllib.error.URLError):
+        reason = getattr(e, "reason", None)
+        if isinstance(reason, (TimeoutError, socket.timeout)):
+            return f"{stage} 失败（网络超时）"
+        if isinstance(reason, ssl.SSLError):
+            return f"{stage} 失败（TLS/SSL 握手异常：{type(reason).__name__}）"
+        if isinstance(reason, OSError) and reason.errno is not None:
+            return f"{stage} 失败（网络异常 errno={reason.errno}）"
+        if isinstance(reason, Exception):
+            return f"{stage} 失败（网络连接异常：{type(reason).__name__}）"
+        return f"{stage} 失败（网络请求失败）"
+    if isinstance(e, (TimeoutError, socket.timeout)):
+        return f"{stage} 失败（网络超时）"
     if isinstance(e, OSError):
         return f"{stage} 失败（{type(e).__name__} errno={e.errno}）"
     return f"{stage} 失败（{type(e).__name__}）"
@@ -1181,17 +1194,30 @@ def auto_resume(cfg, new_name):
     print("[resume] 已重启桌面版并通知（续跑消息需手动发）")
 
 # ---------- 在线额度 / 点火（内部接口，默认关） ----------
-def fetch_online_quota(raw):
+def fetch_online_quota(raw, retries=1, retry_delay=0.8):
     """GET chatgpt.com/backend-api/wham/usage —— 内部接口，非公开文档。
     仅 config online_quota=true 时调用。归属由所用凭证确定；响应若带
-    account_id 且与凭证不一致则丢弃。两窗口独立归类，不交叉误判。"""
+    account_id 且与凭证不一致则丢弃。两窗口独立归类，不交叉误判。
+    瞬时网络/超时/TLS 闪断自动重试 retries 次；HTTP 状态错误不重试。"""
     token, acct = auth_tokens(raw)
     req = urllib.request.Request(
         "https://chatgpt.com/backend-api/wham/usage",
         headers={"Authorization": f"Bearer {token}",
                  "ChatGPT-Account-Id": acct})
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        d = json.loads(resp.read())
+    max_retries = max(0, int(retries))
+    d = None
+    for attempt in range(max_retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                d = json.loads(resp.read())
+            break
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, TimeoutError, socket.timeout, ssl.SSLError, ConnectionError):
+            if attempt >= max_retries:
+                raise
+            if retry_delay > 0:
+                time.sleep(retry_delay)
     if not isinstance(d, dict):
         return None
     resp_acct = d.get("account_id") or (d.get("rate_limit") or {}).get("account_id")
@@ -2374,6 +2400,8 @@ def cmd_watch(kc, st, args):
         if cfg.get("online_quota"):
             force_oq = bool(getattr(args, "force_online", False))
             if _should_run_online_quota(st, cfg, now=time.time(), force=force_oq):
+                online_succeeded = 0
+                online_had_error = False
                 for n in list(st.get("accounts", {})):
                     try:
                         raw_n = kc.get(n)
@@ -2384,6 +2412,7 @@ def cmd_watch(kc, st, args):
                                 ledger(st, n), oq,
                                 expected_account_id=oq.get("account_id"),
                                 direct_attribution=True):
+                            online_succeeded += 1
                             ledger(st, n)["auth_invalid_at"] = None
                             ledger(st, n)["auth_invalid_reason"] = None
                             if n == cur and (oq.get("five") or (oq.get("week") and _is_single_window_entry(ledger(st, n)))):
@@ -2395,14 +2424,20 @@ def cmd_watch(kc, st, args):
                             ent["auth_invalid_reason"] = f"HTTP {e.code} 凭证已失效，请重新登录并登记"
                             print(f"[quota] {n}: 凭证失效（HTTP {e.code}），已标记需重新登记")
                         else:
+                            online_had_error = True
                             write_last_error("quota", e)
                             print(f"[quota] {n}: 在线查询失败（{_error_code(e)}）")
                     except Exception as e:
+                        online_had_error = True
                         write_last_error("quota", e)
                         print(f"[quota] {n}: 在线查询失败（{_error_code(e)}）")
+                if online_succeeded > 0 and not online_had_error:
+                    clear_last_error(stages={"quota"})
                 st["last_online_quota_at"] = time.time()
             else:
                 print("[quota] 备用号在线查额冷却中，本轮跳过")
+        elif fresh_current:
+            clear_last_error(stages={"quota"})
         if notify_on and cfg.get("notify_on_recovery", True):
             now_after = time.time()
             for n, e in (st.get("accounts") or {}).items():

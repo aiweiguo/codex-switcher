@@ -4,6 +4,13 @@ All notable changes to **Codex Switcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.4] - 2026-12-27
+
+### Fixed
+- **Transient online quota retry**: `fetch_online_quota()` now retries once (`retry_delay=0.8s`) on transient network, timeout, TLS/SSL, or connection-reset errors while never retrying HTTP status errors (`401`/`403`/`429`/etc.).
+- **Auto-clear stale quota error banner**: `watch` now automatically clears `last_error.json` (only when `stage == "quota"`) after a clean online quota refresh round succeeds with zero errors, or when offline/local quota refresh succeeds while `online_quota` is disabled.
+- **Human-readable network error copy**: `_safe_message()` now translates `URLError` / timeout / TLS failures into clear messages (e.g., `网络超时`, `TLS/SSL 握手异常`, `网络异常 errno=54`) instead of `URLError errno=None`, without leaking raw URLs or credentials.
+
 ## [1.7.3] - 2026-12-27
 
 ### Fixed
